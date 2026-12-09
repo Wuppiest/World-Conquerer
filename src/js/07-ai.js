@@ -72,7 +72,7 @@ function botWeapons(C) {
   // Ziel: Angreifer, starke Nachbarn, Spieler
   let best = null, bs = -1e9;
   for (const O of G.countries) {
-    if (!O || !O.alive || O.id === C.id || C.allies.has(O.id)) continue;
+    if (!O || !O.alive || O.id === C.id || C.allies.has(O.id) || spares(C, O.id)) continue;
     let s = -C.rel[O.id] * 0.05 + O.cells / 2000;
     if (borderLen(C.id, O.id) > 0) s += 2;
     if (O.lastAtkBy === C.id) s += 0.5;
@@ -107,18 +107,20 @@ function botMilitary(C) {
   // 2) Feindliche Nachbarn
   let best = null, bs = -1e9;
   for (let j = 1; j < G.countries.length; j++) {
-    if (j === C.id || borderLen(C.id, j) <= 0) continue;
+    if (j === C.id || borderLen(C.id, j) <= 0 || spares(C, j)) continue;
     const O = G.countries[j]; if (!O.alive || C.allies.has(j)) continue;
     if (G.attacks.some(a => a.alive && a.a === C.id && a.t === j)) continue;
     const adv = C.troops / (O.troops + 50);
-    let s = adv * 2 - C.rel[j] * 0.02 + rand() * 0.6 + (O.isPlayer ? d.targetPlayer : 0);
+    let s = adv * 2 - C.rel[j] * 0.02 + rand() * 0.6 + (O.isPlayer ? d.targetPlayer * 1.5 : 0);
     if (C.lastAtkBy === j && G.time - C.lastAtkT < 90) s += 1.5; // Rache
     if (j === G.largest && O.cells > landCells * 0.12) s += 1.2; // gegen den Anführer
     for (const al of C.allies) if (G.countries[al].lastAtkBy === j && G.time - G.countries[al].lastAtkT < 60) s += 0.8; // Verbündeten helfen
     if (s > bs) { bs = s; best = O; }
   }
   if (best) {
-    const need = best.troops * lerp(1.5, 0.6, p.aggr) / d.aggr;
+    // auf leichten Stufen greifen Bots den Spieler nur mit deutlicher Übermacht an
+    const pk = best.isPlayer && d.targetPlayer < 0 ? 1 - d.targetPlayer : 1;
+    const need = best.troops * lerp(1.5, 0.6, p.aggr) / d.aggr * pk * (best.isPlayer ? (d.pDef || 1) : 1);
     const send = C.troops * lerp(0.45, 0.75, p.aggr);
     if (send > need || (ratio > 0.92 && rand() < 0.4 * p.aggr + 0.1)) { launchAttack(C.id, best.id, send, -1); return; }
   }
@@ -129,7 +131,7 @@ function botMilitary(C) {
     let tgt = -1, bd = 1e9;
     for (let t = 0; t < 40; t++) {
       const i = oceanCoastCells[(rand() * oceanCoastCells.length) | 0]; const o = owner[i];
-      if (o === C.id || rad[i] || (o > 0 && (C.allies.has(o) || G.countries[o].troops > C.troops * 0.5))) continue;
+      if (o === C.id || rad[i] || (o > 0 && (C.allies.has(o) || spares(C, o) || G.countries[o].troops > C.troops * 0.5))) continue;
       const dd = cellDist(port.cell, i) * (o === 0 ? 0.6 : 1) * (o === G.player ? 1 - d.targetPlayer * 0.2 : 1);
       if (dd < bd && dd > 5) { bd = dd; tgt = i; }
     }

@@ -127,7 +127,7 @@ function confirmSpawn(cell) {
   $('#spYes').onclick = () => { UI.modalLocked = false; closeModal(); doSpawn(cell); };
 }
 function doSpawn(cell) {
-  const me = P(); claimSpawn(me, cell); SFX.play('flag');
+  const me = P(); claimSpawn(me, cell, G.dc.startR || 5); SFX.play('flag');
   $('#spawnHint').classList.add('hidden');
   G.state = 'intro';
   centerOn(cell % W, (cell / W) | 0, Math.max(cam.z, 4));
@@ -173,6 +173,7 @@ UI.updateHUD = function () {
   $('#sArea').textContent = (pct < 10 ? pct.toFixed(2) : pct.toFixed(1)) + '%';
   const rank = G.ranking.indexOf(me) + 1; $('#sRank').textContent = rank ? '#' + rank : '–';
   $('#sTime').textContent = fmtTime(G.time);
+  const prot = (G.dc.protect || 0) - G.time; $('#statProt').classList.toggle('hidden', !(prot > 0 && me.alive)); if (prot > 0) $('#sProt').textContent = fmtTime(prot);
   const th = $('#topbar').offsetHeight + 12; if (th !== UI._th) { UI._th = th; document.documentElement.style.setProperty('--topH', th + 'px'); }
   $('#sliderAbs').textContent = '(' + fmt(me.troops * UI.slider / 100) + ')';
   // Rangliste
@@ -275,6 +276,38 @@ function setSpeed(s) { G.speed = s; $$('.spd').forEach(x => x.classList.toggle('
 $('#btnSound').onclick = () => { SFX.on = !SFX.on; $('#btnSound').classList.toggle('active', !SFX.on); $('#btnSound').textContent = SFX.on ? 'Ton' : 'Stumm'; };
 $('#btnMenu').onclick = () => showPauseMenu();
 $('#leaderHead').onclick = () => $('#leader').classList.toggle('collapsed');
+
+// ---------- Berater (Tipps für Einsteiger) & Schutzzeit ----------
+function advisorTick() {
+  const me = P(); if (!me || !me.alive || G.state !== 'play') return;
+  const pr = G.dc.protect || 0;
+  if (pr && !UI.protWarn && G.time > pr - 60 && G.time < pr) { UI.protWarn = 1; logMsg('Deine Schutzzeit endet in 1 Minute – bereite dich vor!', 'warn'); }
+  if (pr && !UI.protEnd && G.time >= pr) { UI.protEnd = 1; logMsg(G.dc.spareSmall ? `Schutzzeit vorbei – ab ${G.dc.spareSmall}% der Welt oder wenn du sie angreifst, wehren sich Bots!` : 'Schutzzeit vorbei – ab jetzt können dich Bots angreifen!', 'bad'); SFX.play('alarm'); }
+  if (!G.dc.tips || G.time < (UI.nextTip || 0)) return;
+  const myAtk = G.attacks.filter(a => a.alive && a.a === me.id), underAtk = G.attacks.some(a => a.alive && a.t === me.id);
+  const can = t => me.money >= bCost(me, t);
+  let weak = null;
+  for (let j = 1; j < G.countries.length; j++) { const O = G.countries[j]; if (j !== me.id && O.alive && borderLen(me.id, j) > 0 && !me.allies.has(j) && (!weak || O.troops < weak.troops)) weak = O; }
+  const tips = [
+    ['index', G.time > 50, 'Im „Index“ (Knopf unten oder Taste I) steht, was jedes Gebäude macht.'],
+    ['expand', borderLen(me.id, 0) > 0 && !myAtk.some(a => a.t === 0) && me.troops > me.maxTroops * 0.45, 'Tippe auf neutrales (ungefärbtes) Land neben dir, um dein Land zu vergrößern!'],
+    ['pop', me.pop > me.maxPop * 0.9 && can('dorf'), 'Deine Einwohner sind am Limit. Baue Dörfer oder Städte – mehr Einwohner = mehr Truppen!'],
+    ['fabrik', me.bc.fabrik < 2 && can('fabrik'), 'Baue Fabriken für mehr Geld pro Sekunde.'],
+    ['defend', underAtk && !me.bc.basis && can('basis'), 'Du wirst angegriffen! Eine Militärbasis an der Grenze stärkt deine Verteidigung um 50%.'],
+    ['labor', !me.bc.labor && G.time > 150 && can('labor'), 'Baue ein Labor, um Forschungspunkte zu sammeln.'],
+    ['research', RESEARCH_ORDER.some(k => researchAvail(me, k) && me.rp >= RESEARCH[k].cost), 'Du kannst etwas erforschen – öffne „Forschung“!'],
+    ['kaserne', !me.bc.kaserne && G.time > 240 && can('kaserne'), 'Eine Kaserne füllt deine Truppen nach Angriffen schneller wieder auf.'],
+    ['money', me.money > 6000, 'Du hast viel Geld auf der Bank – investiere es in Gebäude!'],
+    ['hafen', borderLen(me.id, 0) === 0 && !me.bc.hafen && can('hafen'), 'Kein neutrales Land mehr in Reichweite? Baue einen Hafen an der Küste für Seeangriffe.'],
+    ['attack', borderLen(me.id, 0) === 0 && weak && me.troops > me.maxTroops * 0.85 && !myAtk.length && me.troops > weak.troops * 1.5,
+      `Deine Armee ist fast voll. ${weak ? weak.name : ''} ist ein schwächerer Nachbar – greif an!`],
+    ['ally', !me.allies.size && G.time > 420, 'Unter „Diplomatie“ kannst du Bündnisse schließen – Verbündete greifen dich nicht an.'],
+  ];
+  for (const [id, cond, text] of tips) {
+    if (!cond || (UI.tipT[id] && G.time - UI.tipT[id] < (id === 'index' ? 1e9 : 240))) continue;
+    UI.tipT[id] = G.time; UI.nextTip = G.time + 35; logMsg('Tipp: ' + text, 'tip'); return;
+  }
+}
 
 // ---------- Index (Gebäude-Lexikon) ----------
 $('#btnIndex').onclick = () => { SFX.play('click'); showIndex(UI.indexTab || 'build'); };

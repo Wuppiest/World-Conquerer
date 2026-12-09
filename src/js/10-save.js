@@ -51,6 +51,7 @@ function loadGame() {
   for (const [ow, tr] of o.boats) { const C = G.countries[ow]; if (C && C.alive) C.troops += tr; }
   for (const C of G.countries) if (C && C.alive) { C.tx = undefined; computeLabel(C); C.lx = C.tx; C.ly = C.ty; C.lsize = C.lsizeT; }
   G.state = 'play'; G.over = false; scanBorders(); updateRanking();
+  UI.protWarn = UI.protEnd = G.time >= (G.dc.protect || 0) ? 1 : 0; UI.nextTip = G.time + 30;
   showScreen(null); $('#hud').classList.remove('hidden'); $('#spawnHint').classList.add('hidden');
   cam.x = o.cam.x; cam.y = o.cam.y; cam.z = o.cam.z; resize();
   repaintAll(); setSpeed(1); UI.renderTab(); UI.updateHUD();

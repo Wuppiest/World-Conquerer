@@ -125,6 +125,8 @@ input[type=text]:focus{box-shadow:inset 0 0 0 2px #ffd43b}
 .atk button{font-size:8px;padding:4px 6px}
 #log{display:flex;flex-direction:column;gap:3px;pointer-events:none}
 .logE{background:#0b1120cc;padding:3px 8px;font-size:18px;border-left:4px solid #5a6c95;animation:logIn .25s ease-out;line-height:1.05}
+.logE.tip{border-left-color:#3ad0d8;background:#0b2230cc}
+.stat.prot b{color:#8fe3ff}
 .logE.good{border-left-color:#3fae49}.logE.bad{border-left-color:#e8413a}.logE.warn{border-left-color:#ffd43b}.logE.nuke{border-left-color:#c6ff00;background:#2a2f0bcc}
 .logE.fade{opacity:0;transition:opacity 1s}
 @keyframes logIn{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
@@ -359,6 +361,7 @@ input[type=text]:focus{box-shadow:inset 0 0 0 2px #ffd43b}
     <div class="stat" data-tip="Forschungspunkte"><img data-icon="flask"><b id="sRP">0</b><small id="sRPrate"></small></div>
     <div class="stat" data-tip="Anteil an der Welt"><img data-icon="globe"><b id="sArea">0%</b><small id="sRank"></small></div>
     <div class="stat" data-tip="Spielzeit"><img data-icon="clock"><b id="sTime">0:00</b></div>
+    <div class="stat prot hidden" id="statProt" title="Schutzzeit: Bots greifen dich noch nicht an"><img data-icon="shield"><b id="sProt">0:00</b><small>Schutz</small></div>
   </div>
   <div id="ctrl" class="panel">
     <button class="btn tiny spd" data-spd="0">II</button>
@@ -1270,14 +1273,18 @@ const MAXC = 128; // max. Länder
 const TICK = 0.1; // Sekunden Spielzeit pro Tick
 
 const DIFFS = {
-  leicht: { name: 'Leicht', desc: 'Entspannt: Bots wachsen langsam, sind friedlicher und nutzen kaum Atomwaffen. Runde ca. 30–45 Min.',
-    inc: 0.7, trp: 0.75, rp: 0.65, aggr: 0.65, nuke: 0.25, think: 3.2, targetPlayer: -0.3, allyPlayer: 1.4, startMoney: 3000 },
-  mittel: { name: 'Mittel', desc: 'Faire Gegner mit eigener Strategie. Bündnisse, Verrat und später Atomwaffen. Runde ca. 45–75 Min.',
-    inc: 1, trp: 1, rp: 1, aggr: 1, nuke: 1, think: 2.4, targetPlayer: 0.2, allyPlayer: 1, startMoney: 1800 },
-  schwer: { name: 'Schwer', desc: 'Bots wirtschaften stärker, greifen öfter an und rüsten schneller auf. Runde ca. 60–90 Min.',
-    inc: 1.3, trp: 1.25, rp: 1.3, aggr: 1.3, nuke: 1.5, think: 1.8, targetPlayer: 0.7, allyPlayer: 0.7, startMoney: 1600 },
-  extrem: { name: 'Unmöglich', desc: 'Nur für Profis: Bots sind übermächtig, misstrauisch und haben es auf dich abgesehen. 90+ Min.',
-    inc: 1.7, trp: 1.5, rp: 1.6, aggr: 1.6, nuke: 2.2, think: 1.3, targetPlayer: 1.6, allyPlayer: 0.35, startMoney: 1400 },
+  leicht: { name: 'Leicht', desc: 'Zum Lernen: 10 Min. Schutzzeit, du bekommst mehr Geld & Truppen, Bots sind schwach, nutzen kaum Atomwaffen und lassen dich in Ruhe, solange du klein bist und sie nicht angreifst. Mit Tipps vom Berater.',
+    inc: 0.6, trp: 0.7, rp: 0.6, aggr: 0.55, nuke: 0.15, think: 3.4, targetPlayer: -1.5, allyPlayer: 1.8, startMoney: 3500,
+    pInc: 1.5, pTrp: 1.4, pDef: 1.6, protect: 600, maxAtkPlayer: 1, spareSmall: 4, startR: 8, tips: true },
+  mittel: { name: 'Mittel', desc: 'Faire Gegner mit eigener Strategie, 5 Min. Schutzzeit und kleiner Bonus für dich. Bündnisse, Verrat und später Atomwaffen. Ca. 45–75 Min.',
+    inc: 0.9, trp: 0.9, rp: 0.9, aggr: 0.9, nuke: 0.8, think: 2.6, targetPlayer: -0.3, allyPlayer: 1.2, startMoney: 2200,
+    pInc: 1.2, pTrp: 1.15, pDef: 1.25, protect: 300, maxAtkPlayer: 2, startR: 6, tips: true },
+  schwer: { name: 'Schwer', desc: 'Bots wirtschaften stärker, greifen öfter an und rüsten schneller auf. Nur 2 Min. Schutzzeit. Ca. 60–90 Min.',
+    inc: 1.3, trp: 1.25, rp: 1.3, aggr: 1.3, nuke: 1.5, think: 1.8, targetPlayer: 0.7, allyPlayer: 0.7, startMoney: 1600,
+    pInc: 1, pTrp: 1, pDef: 1.05, protect: 120, startR: 5, tips: false },
+  extrem: { name: 'Unmöglich', desc: 'Nur für Profis: keine Schutzzeit, Bots sind übermächtig, misstrauisch und haben es auf dich abgesehen. 90+ Min.',
+    inc: 1.7, trp: 1.5, rp: 1.6, aggr: 1.6, nuke: 2.2, think: 1.3, targetPlayer: 1.6, allyPlayer: 0.35, startMoney: 1400,
+    pInc: 1, pTrp: 1, pDef: 1, protect: 0, startR: 5, tips: false },
 };
 
 const PERSONALITIES = [
@@ -1396,6 +1403,7 @@ function resetGame() {
   });
   G.bm.fill(0);
   if (typeof FX !== 'undefined') FX.list = [];
+  if (typeof UI !== 'undefined') { UI.tipT = {}; UI.nextTip = 25; UI.protWarn = 0; UI.protEnd = 0; }
 }
 
 function newCountry(o) {
@@ -1413,10 +1421,21 @@ function newCountry(o) {
 function calcMods(C) {
   const m = { income: 1, pop: 1, popGrowth: 1, maxTroops: 1, recruit: 1, research: 1, defense: 1, atkCost: 1, atkSpeed: 1, boatSpeed: 1, trade: 1,
     samBonus: 0, rocketR: 4, rocketSpd: 1, cityDisc: 1, bldDisc: 1 };
-  if (!C.isPlayer) { const d = G.dc; m.income *= d.inc; m.recruit *= d.trp; m.maxTroops *= d.trp; m.research *= d.rp; m.defense *= 0.85 + 0.15 * d.trp; }
+  const d = G.dc;
+  if (!C.isPlayer) { m.income *= d.inc; m.recruit *= d.trp; m.maxTroops *= d.trp; m.research *= d.rp; m.defense *= 0.85 + 0.15 * d.trp; }
+  else { m.income *= d.pInc || 1; m.recruit *= d.pTrp || 1; m.maxTroops *= d.pTrp || 1; m.defense *= d.pDef || 1; }
   for (const k of C.research) RESEARCH[k].fx(m);
   C.mods = m;
 }
+// Schutzzeit: Bots greifen den Spieler am Anfang nicht an
+const isProtected = id => id === G.player && G.time < (G.dc.protect || 0);
+// Leicht: Bots lassen einen kleinen Spieler in Ruhe, außer er hat sie kürzlich angegriffen
+const spares = (C, id) => {
+  if (isProtected(id)) return true;
+  const sp = G.dc.spareSmall; if (!sp || id !== G.player) return false;
+  const P = G.countries[id];
+  return P.cells / landCells * 100 < sp && !(C.lastAtkBy === id && G.time - C.lastAtkT < 120);
+};
 const isAllied = (a, b) => a > 0 && b > 0 && G.countries[a].allies.has(b);
 function addRel(a, b, v) { if (a > 0 && b > 0 && a !== b) { const C = G.countries[a]; C.rel[b] = clamp(C.rel[b] + v, -100, 100); } }
 
@@ -1457,8 +1476,8 @@ function getSpawnPool() {
   return spawnPool;
 }
 function validSpawn(i) { return land[i] && compSize[compId[i]] >= 250 && owner[i] === 0 && !rad[i]; }
-function claimSpawn(C, cell) {
-  const cx = cell % W, cy = (cell / W) | 0, R = 5, comp = compId[cell];
+function claimSpawn(C, cell, R = 5) {
+  const cx = cell % W, cy = (cell / W) | 0, comp = compId[cell];
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R * R + 1) continue; const y = cy + dy; if (y < 0 || y >= H) continue;
     const i = y * W + ((cx + dx + W) % W);
@@ -1542,6 +1561,10 @@ function launchAttack(a, t, troops, focus) {
   const A = G.countries[a]; troops = Math.min(troops, A.troops);
   if (troops < 1 || a === t) return null;
   if (t > 0 && (isAllied(a, t) || !G.countries[t].alive)) return null;
+  // leichte Stufen: nur wenige Bots dürfen den Spieler gleichzeitig angreifen
+  const mx = G.dc.maxAtkPlayer;
+  if (mx && t > 0 && !A.isPlayer && G.countries[t].isPlayer && !G.attacks.some(x => x.alive && x.a === a && x.t === t) &&
+      G.attacks.filter(x => x.alive && x.t === t && x.a > 0 && !G.countries[x.a].isPlayer).length >= mx) return null;
   A.troops -= troops;
   if (t > 0) {
     // Gegenangriff: Truppen heben sich auf
@@ -1966,6 +1989,7 @@ function tick() {
     const L = G.countries[G.largest];
     if (L && L.cells > landCells * 0.15) for (const C of G.countries) if (C && C.alive && C.id !== L.id && !C.allies.has(L.id)) addRel(C.id, L.id, -0.25);
     checkEnd();
+    if (G.player && typeof advisorTick === 'function') advisorTick();
   }
   for (const C of G.countries) {
     if (!C || !C.alive || C.isPlayer || !C.spawned) continue;
@@ -2059,7 +2083,7 @@ function botWeapons(C) {
   // Ziel: Angreifer, starke Nachbarn, Spieler
   let best = null, bs = -1e9;
   for (const O of G.countries) {
-    if (!O || !O.alive || O.id === C.id || C.allies.has(O.id)) continue;
+    if (!O || !O.alive || O.id === C.id || C.allies.has(O.id) || spares(C, O.id)) continue;
     let s = -C.rel[O.id] * 0.05 + O.cells / 2000;
     if (borderLen(C.id, O.id) > 0) s += 2;
     if (O.lastAtkBy === C.id) s += 0.5;
@@ -2094,18 +2118,20 @@ function botMilitary(C) {
   // 2) Feindliche Nachbarn
   let best = null, bs = -1e9;
   for (let j = 1; j < G.countries.length; j++) {
-    if (j === C.id || borderLen(C.id, j) <= 0) continue;
+    if (j === C.id || borderLen(C.id, j) <= 0 || spares(C, j)) continue;
     const O = G.countries[j]; if (!O.alive || C.allies.has(j)) continue;
     if (G.attacks.some(a => a.alive && a.a === C.id && a.t === j)) continue;
     const adv = C.troops / (O.troops + 50);
-    let s = adv * 2 - C.rel[j] * 0.02 + rand() * 0.6 + (O.isPlayer ? d.targetPlayer : 0);
+    let s = adv * 2 - C.rel[j] * 0.02 + rand() * 0.6 + (O.isPlayer ? d.targetPlayer * 1.5 : 0);
     if (C.lastAtkBy === j && G.time - C.lastAtkT < 90) s += 1.5; // Rache
     if (j === G.largest && O.cells > landCells * 0.12) s += 1.2; // gegen den Anführer
     for (const al of C.allies) if (G.countries[al].lastAtkBy === j && G.time - G.countries[al].lastAtkT < 60) s += 0.8; // Verbündeten helfen
     if (s > bs) { bs = s; best = O; }
   }
   if (best) {
-    const need = best.troops * lerp(1.5, 0.6, p.aggr) / d.aggr;
+    // auf leichten Stufen greifen Bots den Spieler nur mit deutlicher Übermacht an
+    const pk = best.isPlayer && d.targetPlayer < 0 ? 1 - d.targetPlayer : 1;
+    const need = best.troops * lerp(1.5, 0.6, p.aggr) / d.aggr * pk * (best.isPlayer ? (d.pDef || 1) : 1);
     const send = C.troops * lerp(0.45, 0.75, p.aggr);
     if (send > need || (ratio > 0.92 && rand() < 0.4 * p.aggr + 0.1)) { launchAttack(C.id, best.id, send, -1); return; }
   }
@@ -2116,7 +2142,7 @@ function botMilitary(C) {
     let tgt = -1, bd = 1e9;
     for (let t = 0; t < 40; t++) {
       const i = oceanCoastCells[(rand() * oceanCoastCells.length) | 0]; const o = owner[i];
-      if (o === C.id || rad[i] || (o > 0 && (C.allies.has(o) || G.countries[o].troops > C.troops * 0.5))) continue;
+      if (o === C.id || rad[i] || (o > 0 && (C.allies.has(o) || spares(C, o) || G.countries[o].troops > C.troops * 0.5))) continue;
       const dd = cellDist(port.cell, i) * (o === 0 ? 0.6 : 1) * (o === G.player ? 1 - d.targetPlayer * 0.2 : 1);
       if (dd < bd && dd > 5) { bd = dd; tgt = i; }
     }
@@ -2698,7 +2724,7 @@ function confirmSpawn(cell) {
   $('#spYes').onclick = () => { UI.modalLocked = false; closeModal(); doSpawn(cell); };
 }
 function doSpawn(cell) {
-  const me = P(); claimSpawn(me, cell); SFX.play('flag');
+  const me = P(); claimSpawn(me, cell, G.dc.startR || 5); SFX.play('flag');
   $('#spawnHint').classList.add('hidden');
   G.state = 'intro';
   centerOn(cell % W, (cell / W) | 0, Math.max(cam.z, 4));
@@ -2744,6 +2770,7 @@ UI.updateHUD = function () {
   $('#sArea').textContent = (pct < 10 ? pct.toFixed(2) : pct.toFixed(1)) + '%';
   const rank = G.ranking.indexOf(me) + 1; $('#sRank').textContent = rank ? '#' + rank : '–';
   $('#sTime').textContent = fmtTime(G.time);
+  const prot = (G.dc.protect || 0) - G.time; $('#statProt').classList.toggle('hidden', !(prot > 0 && me.alive)); if (prot > 0) $('#sProt').textContent = fmtTime(prot);
   const th = $('#topbar').offsetHeight + 12; if (th !== UI._th) { UI._th = th; document.documentElement.style.setProperty('--topH', th + 'px'); }
   $('#sliderAbs').textContent = '(' + fmt(me.troops * UI.slider / 100) + ')';
   // Rangliste
@@ -2846,6 +2873,38 @@ function setSpeed(s) { G.speed = s; $$('.spd').forEach(x => x.classList.toggle('
 $('#btnSound').onclick = () => { SFX.on = !SFX.on; $('#btnSound').classList.toggle('active', !SFX.on); $('#btnSound').textContent = SFX.on ? 'Ton' : 'Stumm'; };
 $('#btnMenu').onclick = () => showPauseMenu();
 $('#leaderHead').onclick = () => $('#leader').classList.toggle('collapsed');
+
+// ---------- Berater (Tipps für Einsteiger) & Schutzzeit ----------
+function advisorTick() {
+  const me = P(); if (!me || !me.alive || G.state !== 'play') return;
+  const pr = G.dc.protect || 0;
+  if (pr && !UI.protWarn && G.time > pr - 60 && G.time < pr) { UI.protWarn = 1; logMsg('Deine Schutzzeit endet in 1 Minute – bereite dich vor!', 'warn'); }
+  if (pr && !UI.protEnd && G.time >= pr) { UI.protEnd = 1; logMsg(G.dc.spareSmall ? `Schutzzeit vorbei – ab ${G.dc.spareSmall}% der Welt oder wenn du sie angreifst, wehren sich Bots!` : 'Schutzzeit vorbei – ab jetzt können dich Bots angreifen!', 'bad'); SFX.play('alarm'); }
+  if (!G.dc.tips || G.time < (UI.nextTip || 0)) return;
+  const myAtk = G.attacks.filter(a => a.alive && a.a === me.id), underAtk = G.attacks.some(a => a.alive && a.t === me.id);
+  const can = t => me.money >= bCost(me, t);
+  let weak = null;
+  for (let j = 1; j < G.countries.length; j++) { const O = G.countries[j]; if (j !== me.id && O.alive && borderLen(me.id, j) > 0 && !me.allies.has(j) && (!weak || O.troops < weak.troops)) weak = O; }
+  const tips = [
+    ['index', G.time > 50, 'Im „Index“ (Knopf unten oder Taste I) steht, was jedes Gebäude macht.'],
+    ['expand', borderLen(me.id, 0) > 0 && !myAtk.some(a => a.t === 0) && me.troops > me.maxTroops * 0.45, 'Tippe auf neutrales (ungefärbtes) Land neben dir, um dein Land zu vergrößern!'],
+    ['pop', me.pop > me.maxPop * 0.9 && can('dorf'), 'Deine Einwohner sind am Limit. Baue Dörfer oder Städte – mehr Einwohner = mehr Truppen!'],
+    ['fabrik', me.bc.fabrik < 2 && can('fabrik'), 'Baue Fabriken für mehr Geld pro Sekunde.'],
+    ['defend', underAtk && !me.bc.basis && can('basis'), 'Du wirst angegriffen! Eine Militärbasis an der Grenze stärkt deine Verteidigung um 50%.'],
+    ['labor', !me.bc.labor && G.time > 150 && can('labor'), 'Baue ein Labor, um Forschungspunkte zu sammeln.'],
+    ['research', RESEARCH_ORDER.some(k => researchAvail(me, k) && me.rp >= RESEARCH[k].cost), 'Du kannst etwas erforschen – öffne „Forschung“!'],
+    ['kaserne', !me.bc.kaserne && G.time > 240 && can('kaserne'), 'Eine Kaserne füllt deine Truppen nach Angriffen schneller wieder auf.'],
+    ['money', me.money > 6000, 'Du hast viel Geld auf der Bank – investiere es in Gebäude!'],
+    ['hafen', borderLen(me.id, 0) === 0 && !me.bc.hafen && can('hafen'), 'Kein neutrales Land mehr in Reichweite? Baue einen Hafen an der Küste für Seeangriffe.'],
+    ['attack', borderLen(me.id, 0) === 0 && weak && me.troops > me.maxTroops * 0.85 && !myAtk.length && me.troops > weak.troops * 1.5,
+      `Deine Armee ist fast voll. ${weak ? weak.name : ''} ist ein schwächerer Nachbar – greif an!`],
+    ['ally', !me.allies.size && G.time > 420, 'Unter „Diplomatie“ kannst du Bündnisse schließen – Verbündete greifen dich nicht an.'],
+  ];
+  for (const [id, cond, text] of tips) {
+    if (!cond || (UI.tipT[id] && G.time - UI.tipT[id] < (id === 'index' ? 1e9 : 240))) continue;
+    UI.tipT[id] = G.time; UI.nextTip = G.time + 35; logMsg('Tipp: ' + text, 'tip'); return;
+  }
+}
 
 // ---------- Index (Gebäude-Lexikon) ----------
 $('#btnIndex').onclick = () => { SFX.play('click'); showIndex(UI.indexTab || 'build'); };
@@ -3212,6 +3271,7 @@ function loadGame() {
   for (const [ow, tr] of o.boats) { const C = G.countries[ow]; if (C && C.alive) C.troops += tr; }
   for (const C of G.countries) if (C && C.alive) { C.tx = undefined; computeLabel(C); C.lx = C.tx; C.ly = C.ty; C.lsize = C.lsizeT; }
   G.state = 'play'; G.over = false; scanBorders(); updateRanking();
+  UI.protWarn = UI.protEnd = G.time >= (G.dc.protect || 0) ? 1 : 0; UI.nextTip = G.time + 30;
   showScreen(null); $('#hud').classList.remove('hidden'); $('#spawnHint').classList.add('hidden');
   cam.x = o.cam.x; cam.y = o.cam.y; cam.z = o.cam.z; resize();
   repaintAll(); setSpeed(1); UI.renderTab(); UI.updateHUD();

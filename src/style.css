@@ -114,6 +114,8 @@ input[type=text]:focus{box-shadow:inset 0 0 0 2px #ffd43b}
 .atk button{font-size:8px;padding:4px 6px}
 #log{display:flex;flex-direction:column;gap:3px;pointer-events:none}
 .logE{background:#0b1120cc;padding:3px 8px;font-size:18px;border-left:4px solid #5a6c95;animation:logIn .25s ease-out;line-height:1.05}
+.logE.tip{border-left-color:#3ad0d8;background:#0b2230cc}
+.stat.prot b{color:#8fe3ff}
 .logE.good{border-left-color:#3fae49}.logE.bad{border-left-color:#e8413a}.logE.warn{border-left-color:#ffd43b}.logE.nuke{border-left-color:#c6ff00;background:#2a2f0bcc}
 .logE.fade{opacity:0;transition:opacity 1s}
 @keyframes logIn{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}

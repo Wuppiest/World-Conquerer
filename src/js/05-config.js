@@ -3,14 +3,18 @@ const MAXC = 128; // max. Länder
 const TICK = 0.1; // Sekunden Spielzeit pro Tick
 
 const DIFFS = {
-  leicht: { name: 'Leicht', desc: 'Entspannt: Bots wachsen langsam, sind friedlicher und nutzen kaum Atomwaffen. Runde ca. 30–45 Min.',
-    inc: 0.7, trp: 0.75, rp: 0.65, aggr: 0.65, nuke: 0.25, think: 3.2, targetPlayer: -0.3, allyPlayer: 1.4, startMoney: 3000 },
-  mittel: { name: 'Mittel', desc: 'Faire Gegner mit eigener Strategie. Bündnisse, Verrat und später Atomwaffen. Runde ca. 45–75 Min.',
-    inc: 1, trp: 1, rp: 1, aggr: 1, nuke: 1, think: 2.4, targetPlayer: 0.2, allyPlayer: 1, startMoney: 1800 },
-  schwer: { name: 'Schwer', desc: 'Bots wirtschaften stärker, greifen öfter an und rüsten schneller auf. Runde ca. 60–90 Min.',
-    inc: 1.3, trp: 1.25, rp: 1.3, aggr: 1.3, nuke: 1.5, think: 1.8, targetPlayer: 0.7, allyPlayer: 0.7, startMoney: 1600 },
-  extrem: { name: 'Unmöglich', desc: 'Nur für Profis: Bots sind übermächtig, misstrauisch und haben es auf dich abgesehen. 90+ Min.',
-    inc: 1.7, trp: 1.5, rp: 1.6, aggr: 1.6, nuke: 2.2, think: 1.3, targetPlayer: 1.6, allyPlayer: 0.35, startMoney: 1400 },
+  leicht: { name: 'Leicht', desc: 'Zum Lernen: 10 Min. Schutzzeit, du bekommst mehr Geld & Truppen, Bots sind schwach, nutzen kaum Atomwaffen und lassen dich in Ruhe, solange du klein bist und sie nicht angreifst. Mit Tipps vom Berater.',
+    inc: 0.6, trp: 0.7, rp: 0.6, aggr: 0.55, nuke: 0.15, think: 3.4, targetPlayer: -1.5, allyPlayer: 1.8, startMoney: 3500,
+    pInc: 1.5, pTrp: 1.4, pDef: 1.6, protect: 600, maxAtkPlayer: 1, spareSmall: 4, startR: 8, tips: true },
+  mittel: { name: 'Mittel', desc: 'Faire Gegner mit eigener Strategie, 5 Min. Schutzzeit und kleiner Bonus für dich. Bündnisse, Verrat und später Atomwaffen. Ca. 45–75 Min.',
+    inc: 0.9, trp: 0.9, rp: 0.9, aggr: 0.9, nuke: 0.8, think: 2.6, targetPlayer: -0.3, allyPlayer: 1.2, startMoney: 2200,
+    pInc: 1.2, pTrp: 1.15, pDef: 1.25, protect: 300, maxAtkPlayer: 2, startR: 6, tips: true },
+  schwer: { name: 'Schwer', desc: 'Bots wirtschaften stärker, greifen öfter an und rüsten schneller auf. Nur 2 Min. Schutzzeit. Ca. 60–90 Min.',
+    inc: 1.3, trp: 1.25, rp: 1.3, aggr: 1.3, nuke: 1.5, think: 1.8, targetPlayer: 0.7, allyPlayer: 0.7, startMoney: 1600,
+    pInc: 1, pTrp: 1, pDef: 1.05, protect: 120, startR: 5, tips: false },
+  extrem: { name: 'Unmöglich', desc: 'Nur für Profis: keine Schutzzeit, Bots sind übermächtig, misstrauisch und haben es auf dich abgesehen. 90+ Min.',
+    inc: 1.7, trp: 1.5, rp: 1.6, aggr: 1.6, nuke: 2.2, think: 1.3, targetPlayer: 1.6, allyPlayer: 0.35, startMoney: 1400,
+    pInc: 1, pTrp: 1, pDef: 1, protect: 0, startR: 5, tips: false },
 };
 
 const PERSONALITIES = [

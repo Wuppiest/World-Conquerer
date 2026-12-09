@@ -18,6 +18,9 @@ Einfach `index.html` im Browser öffnen (PC oder Tablet) und loslegen. Funktioni
 - **Diplomatie:** Bündnisse schließen – und brechen.
 - **Krone** über dem größten Land.
 - **Schwierigkeit** (Leicht / Mittel / Schwer / Unmöglich) bestimmt Stärke der Bots und Spieldauer.
+  - **Leicht:** 10 Min. Schutzzeit, +50 % Geld, +40 % Truppen, +60 % Verteidigung. Bots greifen dich erst an, wenn du über 4 % der Welt besitzt oder sie angreifst, und immer nur einer gleichzeitig. Berater-Tipps im Protokoll.
+  - **Mittel:** 5 Min. Schutzzeit, kleinere Boni, höchstens 2 Bots greifen dich gleichzeitig an. Berater-Tipps.
+  - **Schwer:** 2 Min. Schutzzeit, keine Boni. **Unmöglich:** keine Schutzzeit, starke und aggressive Bots.
 - **Automatisches Speichern** im Browser (localStorage).
 - Retro-Soundeffekte, die komplett im Code erzeugt werden.
 

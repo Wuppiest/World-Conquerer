@@ -15,6 +15,7 @@ function resetGame() {
   });
   G.bm.fill(0);
   if (typeof FX !== 'undefined') FX.list = [];
+  if (typeof UI !== 'undefined') { UI.tipT = {}; UI.nextTip = 25; UI.protWarn = 0; UI.protEnd = 0; }
 }
 
 function newCountry(o) {
@@ -32,10 +33,21 @@ function newCountry(o) {
 function calcMods(C) {
   const m = { income: 1, pop: 1, popGrowth: 1, maxTroops: 1, recruit: 1, research: 1, defense: 1, atkCost: 1, atkSpeed: 1, boatSpeed: 1, trade: 1,
     samBonus: 0, rocketR: 4, rocketSpd: 1, cityDisc: 1, bldDisc: 1 };
-  if (!C.isPlayer) { const d = G.dc; m.income *= d.inc; m.recruit *= d.trp; m.maxTroops *= d.trp; m.research *= d.rp; m.defense *= 0.85 + 0.15 * d.trp; }
+  const d = G.dc;
+  if (!C.isPlayer) { m.income *= d.inc; m.recruit *= d.trp; m.maxTroops *= d.trp; m.research *= d.rp; m.defense *= 0.85 + 0.15 * d.trp; }
+  else { m.income *= d.pInc || 1; m.recruit *= d.pTrp || 1; m.maxTroops *= d.pTrp || 1; m.defense *= d.pDef || 1; }
   for (const k of C.research) RESEARCH[k].fx(m);
   C.mods = m;
 }
+// Schutzzeit: Bots greifen den Spieler am Anfang nicht an
+const isProtected = id => id === G.player && G.time < (G.dc.protect || 0);
+// Leicht: Bots lassen einen kleinen Spieler in Ruhe, außer er hat sie kürzlich angegriffen
+const spares = (C, id) => {
+  if (isProtected(id)) return true;
+  const sp = G.dc.spareSmall; if (!sp || id !== G.player) return false;
+  const P = G.countries[id];
+  return P.cells / landCells * 100 < sp && !(C.lastAtkBy === id && G.time - C.lastAtkT < 120);
+};
 const isAllied = (a, b) => a > 0 && b > 0 && G.countries[a].allies.has(b);
 function addRel(a, b, v) { if (a > 0 && b > 0 && a !== b) { const C = G.countries[a]; C.rel[b] = clamp(C.rel[b] + v, -100, 100); } }
 
@@ -76,8 +88,8 @@ function getSpawnPool() {
   return spawnPool;
 }
 function validSpawn(i) { return land[i] && compSize[compId[i]] >= 250 && owner[i] === 0 && !rad[i]; }
-function claimSpawn(C, cell) {
-  const cx = cell % W, cy = (cell / W) | 0, R = 5, comp = compId[cell];
+function claimSpawn(C, cell, R = 5) {
+  const cx = cell % W, cy = (cell / W) | 0, comp = compId[cell];
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R * R + 1) continue; const y = cy + dy; if (y < 0 || y >= H) continue;
     const i = y * W + ((cx + dx + W) % W);
@@ -161,6 +173,10 @@ function launchAttack(a, t, troops, focus) {
   const A = G.countries[a]; troops = Math.min(troops, A.troops);
   if (troops < 1 || a === t) return null;
   if (t > 0 && (isAllied(a, t) || !G.countries[t].alive)) return null;
+  // leichte Stufen: nur wenige Bots dürfen den Spieler gleichzeitig angreifen
+  const mx = G.dc.maxAtkPlayer;
+  if (mx && t > 0 && !A.isPlayer && G.countries[t].isPlayer && !G.attacks.some(x => x.alive && x.a === a && x.t === t) &&
+      G.attacks.filter(x => x.alive && x.t === t && x.a > 0 && !G.countries[x.a].isPlayer).length >= mx) return null;
   A.troops -= troops;
   if (t > 0) {
     // Gegenangriff: Truppen heben sich auf
@@ -585,6 +601,7 @@ function tick() {
     const L = G.countries[G.largest];
     if (L && L.cells > landCells * 0.15) for (const C of G.countries) if (C && C.alive && C.id !== L.id && !C.allies.has(L.id)) addRel(C.id, L.id, -0.25);
     checkEnd();
+    if (G.player && typeof advisorTick === 'function') advisorTick();
   }
   for (const C of G.countries) {
     if (!C || !C.alive || C.isPlayer || !C.spawned) continue;
