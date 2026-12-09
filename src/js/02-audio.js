@@ -58,6 +58,10 @@ const SFX = {
       case 'lose': [392, 370, 349, 330, 262].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.13, null, i * 0.3)); break;
       case 'train': this.tone(700, 0.08, 'square', 0.04); this.tone(560, 0.12, 'square', 0.04, null, 0.1); break;
       case 'tick': this.tone(1200, 0.02, 'square', 0.04); break;
+      case 'laser': this.tone(2400, 0.6, 'sawtooth', 0.07, 300); this.tone(1800, 0.5, 'square', 0.04, 200, 0.05); this.noise(0.6, 0.12, 5000, 800, 0.1); break;
+      case 'emp': this.tone(60, 0.8, 'sawtooth', 0.12, 30); this.tone(3000, 0.3, 'square', 0.05, 200); this.noise(0.5, 0.12, 6000, 200, 0.05); break;
+      case 'plane': this.tone(180, 0.7, 'sawtooth', 0.05, 220); this.noise(0.7, 0.07, 1200, 900, 0); break;
+      case 'spy': [740, 622, 740, 622, 494].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.08, null, i * 0.09)); break;
     }
   }
 };

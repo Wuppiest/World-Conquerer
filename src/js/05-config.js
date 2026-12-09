@@ -39,9 +39,15 @@ const BUILDINGS = {
   silo: { name: 'Raketensilo', cost: 5000, desc: 'Startet Raketen und Atomwaffen.', req: 'r1' },
   abwehr: { name: 'Raketenabwehr', cost: 4000, desc: 'Fängt feindliche Raketen im Umkreis ab (auch für Verbündete).', req: 'r2' },
   bunker: { name: 'Atombunker', cost: 6000, desc: 'Schützt Gebiet, Einwohner und Gebäude im Umkreis vor Atomschlägen.', req: 'r5' },
+  bank: { name: 'Bank', cost: 3000, desc: 'Zinsen: 0,2% deines Geldes pro Sekunde (max. 40 Geld/s).', req: 'wB' },
+  uni: { name: 'Universität', cost: 4000, desc: '+3 Forschungspunkte pro Sekunde.', req: 'bH' },
+  flughafen: { name: 'Flughafen', cost: 4500, desc: 'Luftlandungen: Truppen per Flugzeug überallhin in Reichweite schicken.', req: 'mF' },
+  akw: { name: 'Atomkraftwerk', cost: 9000, desc: '+60 Geld/s und +1,5 Forschungspunkte/s.', req: 'rK' },
+  laser: { name: 'Laserabwehr', cost: 12000, desc: 'Schießt feindliche Raketen mit 75% Chance ab, große Reichweite.', req: 'rL' },
 };
 const WIN_PCT = 99.5; // ab diesem Weltanteil hat man gewonnen
-const BUILD_ORDER = ['dorf', 'stadt', 'fabrik', 'kaserne', 'basis', 'labor', 'hafen', 'silo', 'abwehr', 'bunker'];
+const BUILD_ORDER = ['dorf', 'stadt', 'fabrik', 'kaserne', 'basis', 'labor', 'hafen', 'bank', 'uni', 'flughafen', 'akw', 'silo', 'abwehr', 'laser', 'bunker'];
+const AIR_RANGE = 170, LASER_RANGE = 64;
 const BASE_RADIUS_TXT = 18, SAM_RANGE_TXT = 42, BUNKER_RADIUS_TXT = 14;
 // Ausführliche Infos für den Index (Gebäude-Lexikon)
 const BUILD_INFO = {
@@ -65,44 +71,112 @@ const BUILD_INFO = {
     tip: 'Mehrere Abwehrstellungen in Reichweite schießen nacheinander – so wird fast jede Rakete abgefangen.' },
   bunker: { cat: 'Schutz', fx: [`Schützt den Umkreis von ${BUNKER_RADIUS_TXT} Feldern vor Atomschlägen`, 'Land geht dort nur zu 20% verloren statt ganz', 'Truppen- und Einwohnerverluste werden halbiert', 'Übersteht normale Raketen meistens (70%)'],
     tip: 'Baue Bunker bei deinen wichtigsten Städten, Fabriken und Silos.' },
+  bank: { cat: 'Wirtschaft', fx: ['Zinsen: jede Sekunde 0,2% deines Geldes dazu', 'Höchstens 40 Geld/s pro Bank (ab 20.000 Geld auf dem Konto)', 'Je mehr du sparst, desto mehr bringt sie'],
+    tip: 'Lohnt sich, wenn du für teure Waffen oder Gebäude sparst.' },
+  uni: { cat: 'Forschung', fx: ['+3 Forschungspunkte pro Sekunde', 'So viel wie drei Labore'],
+    tip: 'Teurer als ein Labor, aber stärker. Ideal für die langen Forschungen weiter hinten im Baum.' },
+  flughafen: { cat: 'Militär', fx: [`Luftlandung: Truppen fliegen bis ${AIR_RANGE} Felder weit – über Land und Meer`, 'Landen direkt beim Ziel und greifen von dort an', 'Auswahl unter „Aktionen“ → Luftlandung'],
+    tip: 'Perfekt, um hinter die feindliche Front zu springen oder Inseln ohne Hafen zu erreichen.' },
+  akw: { cat: 'Wirtschaft', fx: ['+60 Geld pro Sekunde', '+1,5 Forschungspunkte pro Sekunde'],
+    tip: 'Teuer, aber stark. Schütze es mit Raketenabwehr – feindliche Raketen zerstören es.' },
+  laser: { cat: 'Schutz', fx: [`Fängt feindliche Raketen und Bomben im Umkreis von ${LASER_RANGE} Feldern ab`, 'Trefferchance 75% (gegen Antimaterie 40%)', 'Lädt nur 3 s nach', 'Schützt auch deine Verbündeten'],
+    tip: 'Die beste Verteidigung gegen Atomwaffen. Orbitalschläge kann aber auch sie nicht aufhalten.' },
 };
 const BASE_RADIUS = 18, SAM_RANGE = 42, BUNKER_RADIUS = 14;
 
-const RESEARCH_COLS = ['Wirtschaft', 'Bevölkerung', 'Militär', 'Waffen'];
+const RESEARCH_COLS = ['Wirtschaft', 'Bevölkerung', 'Militär', 'Geheimdienst', 'Raketen', 'Atom'];
 const RESEARCH = {
+  // Wirtschaft
   w1: { col: 0, name: 'Industrialisierung', cost: 40, req: [], desc: '+20% Geld', fx: m => { m.income *= 1.2; } },
   w2: { col: 0, name: 'Eisenbahn', cost: 120, req: ['w1'], desc: '+15% Geld. Züge fahren zwischen deinen Städten und bringen Geld.', fx: m => { m.income *= 1.15; } },
+  wB: { col: 0, name: 'Bankwesen', cost: 200, req: ['w1'], desc: 'Neues Gebäude: BANK (Zinsen auf dein Geld)', fx: m => { } },
   w3: { col: 0, name: 'Welthandel', cost: 260, req: ['w2'], desc: '+10% Geld, Handelsschiffe & Züge +60% Ertrag', fx: m => { m.income *= 1.1; m.trade *= 1.6; } },
+  wK: { col: 0, name: 'Kriegsanleihen', cost: 340, req: ['wB'], desc: 'Aktion: sofort 90 Sekunden Einkommen auf einmal', fx: m => { } },
   w4: { col: 0, name: 'Automatisierung', cost: 560, req: ['w3'], desc: '+30% Geld', fx: m => { m.income *= 1.3; } },
   w5: { col: 0, name: 'Globalisierung', cost: 1200, req: ['w4'], desc: '+25% Geld, Gebäude 15% günstiger', fx: m => { m.income *= 1.25; m.bldDisc *= 0.85; } },
+  w6: { col: 0, name: 'Plünderung', cost: 900, req: ['wK'], desc: 'Für jedes eroberte Feld bekommst du 6 Geld', fx: m => { m.loot += 6; } },
+  // Bevölkerung
   b1: { col: 1, name: 'Medizin', cost: 60, req: [], desc: '+20% max. Einwohner, schnelleres Wachstum', fx: m => { m.pop *= 1.2; m.popGrowth *= 1.3; } },
   b2: { col: 1, name: 'Urbanisierung', cost: 220, req: ['b1'], desc: '+25% max. Einwohner, Städte 25% günstiger', fx: m => { m.pop *= 1.25; m.cityDisc *= 0.75; } },
+  bH: { col: 1, name: 'Bildungswesen', cost: 300, req: ['b1'], desc: 'Neues Gebäude: UNIVERSITÄT (+3 Forschung/s)', fx: m => { } },
   b3: { col: 1, name: 'Wehrpflicht', cost: 420, req: ['b2'], desc: 'Mehr Truppen pro Einwohner (+20% max. Truppen)', fx: m => { m.maxTroops *= 1.2; } },
   b4: { col: 1, name: 'Gentechnik', cost: 900, req: ['b3'], desc: '+30% max. Einwohner', fx: m => { m.pop *= 1.3; } },
+  b5: { col: 1, name: 'Zivilschutz', cost: 1100, req: ['bH'], desc: 'Atomschläge töten nur halb so viele Einwohner & Truppen bei dir', fx: m => { m.civil = 0.5; } },
+  // Militär
   m1: { col: 2, name: 'Drill', cost: 40, req: [], desc: '+25% Rekrutierung', fx: m => { m.recruit *= 1.25; } },
   m2: { col: 2, name: 'Taktik', cost: 150, req: ['m1'], desc: 'Angriffe kosten 20% weniger Truppen', fx: m => { m.atkCost *= 0.8; } },
   m3: { col: 2, name: 'Befestigung', cost: 160, req: ['m1'], desc: '+30% Verteidigung', fx: m => { m.defense *= 1.3; } },
+  mM: { col: 2, name: 'Mobilmachung', cost: 300, req: ['m1'], desc: 'Aktion: Armee sofort komplett auffüllen (kostet Einwohner)', fx: m => { } },
   m4: { col: 2, name: 'Logistik', cost: 380, req: ['m2'], desc: '+25% max. Truppen, schnellere Schiffe', fx: m => { m.maxTroops *= 1.25; m.boatSpeed *= 1.4; } },
+  mF: { col: 2, name: 'Luftlandetruppen', cost: 600, req: ['m4'], desc: 'Neues Gebäude: FLUGHAFEN. Truppen fliegen übers Meer direkt zum Ziel.', fx: m => { } },
   m5: { col: 2, name: 'Blitzkrieg', cost: 760, req: ['m4', 'm3'], desc: '+40% Angriffstempo', fx: m => { m.atkSpeed *= 1.4; } },
-  r1: { col: 3, name: 'Raketentechnik', cost: 260, req: [], desc: 'Schaltet Raketensilo und normale Raketen frei', fx: m => { } },
-  r2: { col: 3, name: 'Radar', cost: 300, req: ['r1'], desc: 'Schaltet Raketenabwehr frei', fx: m => { } },
-  r3: { col: 3, name: 'Lenkraketen', cost: 650, req: ['r1'], desc: 'Raketen: größerer Radius und schneller', fx: m => { m.rocketR = 6; m.rocketSpd = 1.4; } },
-  r4: { col: 3, name: 'Urananreicherung', cost: 1400, req: ['r3'], desc: 'Grundlage für Atomwaffen', fx: m => { } },
-  r5: { col: 3, name: 'Kernspaltung', cost: 2600, req: ['r4'], desc: 'Schaltet ATOMBOMBE und Atombunker frei', fx: m => { } },
-  r6: { col: 3, name: 'Raketenschild', cost: 1300, req: ['r2'], desc: 'Raketenabwehr +20% Trefferchance', fx: m => { m.samBonus += 0.2; } },
-  r7: { col: 3, name: 'Kernfusion', cost: 5000, req: ['r5'], desc: 'Schaltet die WASSERSTOFFBOMBE frei', fx: m => { } },
+  m6: { col: 2, name: 'Panzerdivision', cost: 1500, req: ['m5'], desc: 'Feindliche Militärbasen schützen nicht mehr gegen dich', fx: m => { m.ignoreBase = true; } },
+  m7: { col: 2, name: 'Roboterarmee', cost: 3000, req: ['m6'], desc: '+30% max. Truppen und +120 Truppen/s – auch ohne Einwohner', fx: m => { m.maxTroops *= 1.3; m.robot += 120; } },
+  // Geheimdienst
+  s1: { col: 3, name: 'Geheimdienst', cost: 200, req: [], desc: 'Aktion: SABOTAGE – zerstört ein feindliches Gebäude', fx: m => { } },
+  s2: { col: 3, name: 'Propaganda', cost: 500, req: ['s1'], desc: 'Aktion: Grenzgebiete eines Nachbarn laufen zu dir über', fx: m => { } },
+  s3: { col: 3, name: 'Cyberkrieg', cost: 900, req: ['s1'], desc: 'Aktion: CYBERANGRIFF – stiehlt Geld & Forschungspunkte', fx: m => { } },
+  s4: { col: 3, name: 'Satelliten', cost: 1400, req: ['s3'], desc: 'Raketenabwehr +50% Reichweite und +10% Trefferchance', fx: m => { m.samRange *= 1.5; m.samBonus += 0.1; } },
+  s5: { col: 3, name: 'Staatsstreich', cost: 2500, req: ['s2', 's3'], desc: 'Aktion: PUTSCH – ein kleines Land gehört komplett dir', fx: m => { } },
+  // Raketen
+  r1: { col: 4, name: 'Raketentechnik', cost: 260, req: [], desc: 'Schaltet Raketensilo und normale Raketen frei', fx: m => { } },
+  r2: { col: 4, name: 'Radar', cost: 300, req: ['r1'], desc: 'Schaltet Raketenabwehr frei', fx: m => { } },
+  rC: { col: 4, name: 'Streumunition', cost: 500, req: ['r1'], desc: 'Waffe: STREURAKETE – 6 Einschläge auf einmal', fx: m => { } },
+  r3: { col: 4, name: 'Lenkraketen', cost: 650, req: ['r1'], desc: 'Raketen: größerer Radius und schneller', fx: m => { m.rocketR = 6; m.rocketSpd = 1.4; } },
+  rB: { col: 4, name: 'Bunkerbrecher', cost: 900, req: ['r3'], desc: 'Waffe: BUNKERBRECHER – zerstört alles, auch Bunker', fx: m => { } },
+  r6: { col: 4, name: 'Raketenschild', cost: 1300, req: ['r2'], desc: 'Raketenabwehr +20% Trefferchance', fx: m => { m.samBonus += 0.2; } },
+  rE: { col: 4, name: 'EMP-Technik', cost: 1600, req: ['r3', 'r2'], desc: 'Waffe: EMP – legt alle Gebäude im Umkreis 60 s lahm', fx: m => { } },
+  rL: { col: 4, name: 'Laserwaffen', cost: 3200, req: ['r6'], desc: 'Neues Gebäude: LASERABWEHR (75% Abfangchance)', fx: m => { } },
+  rO: { col: 4, name: 'Orbitalwaffen', cost: 7000, req: ['rL', 's4'], desc: 'Waffe: ORBITALSCHLAG – aus dem All, nicht abfangbar, ohne Silo', fx: m => { } },
+  // Atom
+  r4: { col: 5, name: 'Urananreicherung', cost: 1400, req: ['r3'], desc: 'Grundlage für Atomwaffen', fx: m => { } },
+  rK: { col: 5, name: 'Atomkraft', cost: 1800, req: ['r4'], desc: 'Neues Gebäude: ATOMKRAFTWERK (+60 Geld/s, +1,5 Forschung/s)', fx: m => { } },
+  r5: { col: 5, name: 'Kernspaltung', cost: 2600, req: ['r4'], desc: 'Schaltet ATOMBOMBE und Atombunker frei', fx: m => { } },
+  rN: { col: 5, name: 'Neutronenbombe', cost: 3400, req: ['r5'], desc: 'Waffe: tötet Truppen & Einwohner, Land und Gebäude bleiben heil', fx: m => { } },
+  r7: { col: 5, name: 'Kernfusion', cost: 5000, req: ['r5'], desc: 'Schaltet die WASSERSTOFFBOMBE frei', fx: m => { } },
+  rX: { col: 5, name: 'Antimaterie', cost: 12000, req: ['r7', 'rO'], desc: 'Die SUPERWAFFE: Antimateriebombe mit riesigem Radius', fx: m => { } },
 };
 const RESEARCH_ORDER = Object.keys(RESEARCH);
 
 const WEAPONS = {
-  rakete: { name: 'Rakete', cost: 2500, req: 'r1', r: 4, speed: 55, cd: 8, icpt: 0.55, hate: 18, icon: 'rakete',
-    desc: 'Zerstört Gebäude und tötet Truppen in kleinem Radius.' },
-  atom: { name: 'Atombombe', cost: 30000, req: 'r5', r: 13, speed: 32, cd: 25, icpt: 0.4, hate: 70, nuke: true, radT: 150, icon: 'atom',
+  rakete: { name: 'Rakete', cost: 2500, req: 'r1', r: 4, speed: 55, cd: 8, icpt: 0.55, hate: 18, icon: 'rakete', kind: 'rocket',
+    desc: 'Zerstört Gebäude und tötet Truppen in kleinem Radius.',
+    fx: ['Zerstört Gebäude im Einschlagsradius', 'Tötet ca. 4% der Truppen des getroffenen Landes', 'Ideal gegen Silos, Abwehr und Militärbasen'] },
+  streu: { name: 'Streurakete', cost: 6000, req: 'rC', r: 9, speed: 50, cd: 12, icpt: 0.5, hate: 25, icon: 'streu', kind: 'cluster',
+    desc: 'Zerfällt über dem Ziel in 6 kleine Sprengköpfe.',
+    fx: ['6 Einschläge verteilt im Radius', 'Jeder zerstört Gebäude in 2 Feldern Umkreis', 'Tötet ca. 8% der Truppen'] },
+  bbrecher: { name: 'Bunker­brecher', cost: 9000, req: 'rB', r: 3, speed: 60, cd: 14, icpt: 0.45, hate: 25, icon: 'bbrecher', kind: 'buster',
+    desc: 'Präzisionswaffe, zerstört jedes Gebäude im kleinen Radius – auch Bunker.',
+    fx: ['Zerstört ALLE Gebäude im Radius, auch Atombunker', 'Tötet ca. 12% der Truppen', 'Sehr präzise – zum Ausschalten von Silos und Abwehr'] },
+  emp: { name: 'EMP', cost: 14000, req: 'rE', r: 16, speed: 50, cd: 20, icpt: 0.45, hate: 30, icon: 'emp', kind: 'emp',
+    desc: 'Elektromagnetischer Puls: Gebäude im Umkreis fallen 60 Sekunden aus.',
+    fx: ['Alle Gebäude im Radius sind 60 s außer Betrieb', 'Ausgefallene Silos & Abwehr können nicht schießen', 'Ausgefallene Fabriken, Städte usw. bringen nichts', 'Kein Landverlust, keine Strahlung'] },
+  atom: { name: 'Atombombe', cost: 30000, req: 'r5', r: 13, speed: 32, cd: 25, icpt: 0.4, hate: 70, nuke: true, radT: 150, icon: 'atom', kind: 'nuke',
     desc: 'Vernichtet Land, Gebäude & Einwohner. Hinterlässt radioaktives Gebiet.' },
-  hbomb: { name: 'Wasserstoffbombe', cost: 90000, req: 'r7', r: 26, speed: 26, cd: 40, icpt: 0.28, hate: 100, nuke: true, radT: 260, icon: 'hbomb',
-    desc: 'Die ultimative Waffe. Riesiger Radius, lange Verstrahlung.' },
+  neutron: { name: 'Neutronen­bombe', cost: 38000, req: 'rN', r: 15, speed: 32, cd: 25, icpt: 0.4, hate: 60, icon: 'neutron', kind: 'neutron',
+    desc: 'Tötet Truppen und Einwohner, lässt Land und Gebäude stehen.',
+    fx: ['Tötet bis zu 80% der Truppen des getroffenen Landes', 'Tötet viele Einwohner', 'Land und Gebäude bleiben unbeschädigt – perfekt, um sie danach zu erobern', 'Keine Strahlung'] },
+  hbomb: { name: 'Wasserstoff­bombe', cost: 90000, req: 'r7', r: 26, speed: 26, cd: 40, icpt: 0.28, hate: 100, nuke: true, radT: 260, icon: 'hbomb', kind: 'nuke',
+    desc: 'Riesiger Radius, lange Verstrahlung.' },
+  orbital: { name: 'Orbital­schlag', cost: 50000, req: 'rO', r: 7, speed: 999, cd: 90, icpt: 0, hate: 50, icon: 'orbital', kind: 'orbital', noSilo: true,
+    desc: 'Laserstrahl aus dem All. Kann nicht abgefangen werden und braucht kein Silo.',
+    fx: ['Trifft sofort – keine Flugzeit', 'Kann NICHT abgefangen werden', 'Braucht kein Silo (eigener Satellit, lädt 90 s nach)', 'Macht Land neutral, zerstört alle Gebäude, keine Strahlung'] },
+  anti: { name: 'Antimaterie­bombe', cost: 250000, req: 'rX', r: 40, speed: 22, cd: 60, icpt: 0.15, hate: 120, nuke: true, radT: 0, icon: 'anti', kind: 'anti',
+    desc: 'Die Superwaffe. Gigantischer Radius, löscht alles aus – ohne Strahlung.',
+    fx: ['Gigantischer Radius von 40 Feldern', 'Macht das Land neutral, vernichtet Gebäude, Truppen und Einwohner', 'Keine Strahlung – das Land kann sofort erobert werden', 'Bunker schützen nur halb, Raketenabwehr fängt nur 15% ab'] },
 };
-
+const WEAPON_ORDER = Object.keys(WEAPONS);
+// Aktionen (Fähigkeiten mit Abklingzeit, keine %-Boni)
+const ABILITIES = {
+  anleihe: { name: 'Kriegs\u00adanleihe', req: 'wK', cost: 0, cd: 300, icon: 'anleihe', target: false, desc: 'Sofort 90 Sekunden Einkommen auf einmal.' },
+  mobil: { name: 'Mobil­machung', req: 'mM', cost: 0, cd: 300, icon: 'mobil', target: false, desc: 'Armee sofort auf 100% auffüllen. Kostet 12% deiner Einwohner.' },
+  luft: { name: 'Luftlandung', req: 'mF', cost: 0, cd: 20, icon: 'luft', target: true, bld: 'flughafen', desc: `Truppen (Regler) fliegen bis ${AIR_RANGE} Felder von einem Flughafen direkt zum Ziel.` },
+  sabotage: { name: 'Sabotage', req: 's1', cost: 3000, cd: 90, icon: 'sabotage', target: true, desc: 'Zerstört das feindliche Gebäude, das am nächsten am Ziel steht.' },
+  propaganda: { name: 'Propaganda', req: 's2', cost: 8000, cd: 240, icon: 'propaganda', target: true, desc: 'Bis zu 120 Felder eines Nachbarn an deiner Grenze laufen zu dir über.' },
+  cyber: { name: 'Cyber­angriff', req: 's3', cost: 5000, cd: 240, icon: 'cyber', target: true, desc: 'Ziel verliert 30% Geld & Forschungspunkte, du bekommst die Hälfte.' },
+  putsch: { name: 'Putsch', req: 's5', cost: 40000, cd: 600, icon: 'putsch', target: true, desc: 'Ein kleines Land (unter 2,5% der Welt, halb so groß wie du, weniger Truppen) gehört komplett dir.' },
+};
+const ABILITY_ORDER = Object.keys(ABILITIES);
 const COUNTRY_COLORS = (() => {
   const out = []; const base = [
     '#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe', '#008080', '#e6beff', '#9a6324',

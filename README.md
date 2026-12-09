@@ -11,10 +11,13 @@ Einfach `index.html` im Browser öffnen (PC oder Tablet) und loslegen. Funktioni
 - **20–90 Bot-Länder** (Standard 50), jeder gegen jeden – mit Persönlichkeiten (aggressiv, wirtschaftlich, defensiv, Forscher, Seefahrer …).
 - **Erobern Stück für Stück:** Je mehr Truppen du im Verhältnis zum Gegner schickst, desto leichter und schneller rückt die Front vor.
 - **Eine Währung:** Geld.
-- **Gebäude:** Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor, Hafen, Raketensilo, Raketenabwehr, Atombunker. Eroberst du Gebiet, gehören dir die Gebäude darauf. Ab dem 10. Gebäude einer Art wirkt jedes weitere etwas schwächer.
+- **15 Gebäude:** Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor, Hafen, Bank, Universität, Flughafen, Atomkraftwerk, Raketensilo, Raketenabwehr, Laserabwehr, Atombunker. Eroberst du Gebiet, gehören dir die Gebäude darauf. Ab dem 10. Gebäude einer Art wirkt jedes weitere etwas schwächer.
 - **Truppenlimit** hängt von deinen Einwohnern ab.
-- **Forschungsbaum** (Wirtschaft, Bevölkerung, Militär, Waffen): Rakete → … → Atombombe → Wasserstoffbombe.
+- **Forschungsbaum mit 41 Forschungen** in 6 Bereichen (Wirtschaft, Bevölkerung, Militär, Geheimdienst, Raketen, Atom).
+  Viele Forschungen schalten statt %-Boni neue Gebäude, Waffen, Aktionen oder Spezialeffekte frei (z. B. Panzerdivision, Zivilschutz, Plünderung).
+- **9 Waffen:** Rakete, Streurakete, Bunkerbrecher, EMP, Atombombe, Neutronenbombe, Wasserstoffbombe, Orbitalschlag und als Superwaffe die Antimateriebombe.
   Atomschläge verstrahlen das Land eine Weile.
+- **7 Aktionen** mit Abklingzeit: Kriegsanleihe, Mobilmachung, Luftlandung, Sabotage, Propaganda, Cyberangriff, Putsch.
 - **Über Ozeane nur mit Hafen** (Truppenschiffe), außerdem Handelsschiffe und Züge (Eisenbahn-Forschung).
 - **Diplomatie:** Bündnisse schließen – und brechen.
 - **Krone** über dem größten Land.

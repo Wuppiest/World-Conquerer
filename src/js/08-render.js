@@ -33,12 +33,24 @@ const FX = {
   add(o) { o.t0 = nowMs; this.list.push(o); return o; },
   explosion(x, y, R, type) {
     const vis = onScreen(x, y, R * 3);
-    if (type === 'rakete') {
-      this.add({ type: 'boom', x, y, r: R, dur: 1000, parts: mkParts(14) });
-      if (vis) { shake = Math.max(shake, 5); SFX.play('boom'); }
+    if (type === 'rakete' || type === 'bbrecher') {
+      this.add({ type: 'boom', x, y, r: R + (type === 'bbrecher' ? 1.5 : 0), dur: 1000, parts: mkParts(14) });
+      if (vis) { shake = Math.max(shake, type === 'bbrecher' ? 9 : 5); SFX.play('boom'); }
+    } else if (type === 'streu') {
+      if (vis) { shake = Math.max(shake, 7); SFX.play('boom'); }
+    } else if (type === 'emp') {
+      this.add({ type: 'emp', x, y, r: R, dur: 1600 });
+      if (vis) { shake = Math.max(shake, 4); SFX.play('emp'); flashScreen(0.25); }
+    } else if (type === 'neutron') {
+      this.add({ type: 'neutron', x, y, r: R, dur: 2600 });
+      SFX.play('nuke'); if (vis) { shake = Math.max(shake, 10); flashScreen(0.55); }
+    } else if (type === 'orbital') {
+      this.add({ type: 'beam', x, y, r: R, dur: 1400 });
+      this.add({ type: 'boom', x, y, r: R, dur: 1300, parts: mkParts(20) });
+      SFX.play('boom'); if (vis) { shake = Math.max(shake, 12); flashScreen(0.4); }
     } else {
-      const big = type === 'hbomb';
-      this.add({ type: 'nuke', x, y, r: R, dur: big ? 5200 : 4200, parts: mkParts(big ? 60 : 40) });
+      const big = type === 'hbomb' || type === 'anti';
+      this.add({ type: 'nuke', x, y, r: R, dur: big ? 5200 : 4200, parts: mkParts(big ? 60 : 40), anti: type === 'anti' });
       SFX.play('nuke');
       if (vis) { shake = Math.max(shake, big ? 26 : 16); flashScreen(big ? 0.95 : 0.75); }
       else shake = Math.max(shake, 3);
@@ -97,7 +109,32 @@ function drawFX() {
         for (const q of f.parts) { const d = q.v * p * R * 1.6; ctx.fillRect(sx + Math.cos(q.a) * d, sy + Math.sin(q.a) * d - p * p * R * 0.6, blk, blk); }
         ctx.globalAlpha = 1; break;
       }
-      case 'nuke': drawNuke(f, sx, sy, p, age, blk); break;
+      case 'nuke': drawNuke(f, sx, sy, p, age, blk); if (f.anti) { ctx.globalAlpha = 0.45 * (1 - p); pixCircle(sx, sy, f.r * z * (0.6 + p * 0.8), '#b04dff', blk); pixRing(sx, sy, f.r * z * (0.4 + p * 3), '#e0b0ff', blk); ctx.globalAlpha = 1; } break;
+      case 'emp': {
+        const R = f.r * z; ctx.globalAlpha = 1 - p;
+        pixRing(sx, sy, R * p * 1.1, '#7fe8ff', blk); pixRing(sx, sy, R * p * 0.8, '#ffffff', Math.max(1, blk / 2));
+        ctx.globalAlpha = 0.18 * (1 - p); pixCircle(sx, sy, R * p, '#3ad0d8', blk);
+        ctx.globalAlpha = 1 - p; ctx.fillStyle = '#e6fbff';
+        for (let k = 0; k < 10; k++) { const a = k * 0.63 + age * 0.004, d = R * (0.2 + ((k * 37) % 10) / 12) * p; ctx.fillRect(sx + Math.cos(a) * d, sy + Math.sin(a) * d, blk, blk * 2); }
+        ctx.globalAlpha = 1; break;
+      }
+      case 'neutron': {
+        const R = f.r * z; ctx.globalAlpha = Math.max(0, 0.5 * (1 - p)); pixCircle(sx, sy, R * Math.min(1, p * 3), '#c6ff00', blk);
+        ctx.globalAlpha = 1 - p; pixRing(sx, sy, R * (0.3 + p * 2.5), '#eaffb0', blk); pixCircle(sx, sy, R * 0.25 * (1 - p), '#ffffff', blk);
+        ctx.globalAlpha = 1; break;
+      }
+      case 'beam': {
+        const R = f.r * z, w = R * (p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8) * 0.9;
+        ctx.globalAlpha = 0.85; ctx.fillStyle = '#ff2d6f'; ctx.fillRect(Math.round(sx - w / 2), 0, Math.max(2, Math.round(w)), sy);
+        ctx.fillStyle = '#ffd0e0'; ctx.fillRect(Math.round(sx - w / 5), 0, Math.max(1, Math.round(w / 2.5)), sy);
+        ctx.globalAlpha = 1; break;
+      }
+      case 'para': {
+        if (z < 2) break; const fall = (1 - p) * 30; ctx.globalAlpha = p > 0.8 ? (1 - p) / 0.2 : 1;
+        for (let k = -1; k <= 1; k++) { const px_ = sx + k * z * 2.2, py_ = sy - fall - Math.abs(k) * 4;
+          ctx.fillStyle = '#fff'; ctx.fillRect(px_ - 5, py_ - 10, 10, 4); ctx.fillStyle = '#000'; ctx.fillRect(px_ - 1, py_ - 6, 2, 6); }
+        ctx.globalAlpha = 1; break;
+      }
       case 'intercept': {
         const hy = sy - f.h * z * 0.5; ctx.globalAlpha = 1 - p;
         pixRing(sx, hy, (0.5 + p * 4) * z, '#ffffff', Math.max(2, blk / 2));
@@ -212,8 +249,9 @@ function drawBuildings() {
     ctx.fillStyle = C.color; ctx.fillRect(x0 - 1, y0 - 1, ss + 2, ss + 2);
     ctx.fillStyle = '#eef2f8'; ctx.fillRect(x0 + 1, y0 + 1, ss - 2, ss - 2);
     ctx.drawImage(SPR[b.type], x0 + 2, y0 + 2, ss - 4, ss - 4);
-    if (b.cd > 0 && (b.type === 'silo' || b.type === 'abwehr')) {
-      const mx = b.type === 'silo' ? 40 : 6; ctx.fillStyle = '#000'; ctx.fillRect(x0, y0 + ss + 2, ss, 3);
+    if (b.off > 0) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#0a1830'; ctx.fillRect(x0, y0, ss, ss); ctx.globalAlpha = 1; if (Math.floor(nowMs / 300) % 2) { ctx.fillStyle = '#7fe8ff'; ctx.fillRect(x0 + ss * 0.45, y0 + 2, ss * 0.12, ss - 4); } }
+    if (b.cd > 0 && (b.type === 'silo' || b.type === 'abwehr' || b.type === 'laser')) {
+      const mx = b.type === 'silo' ? 40 : b.type === 'laser' ? 3 : 6; ctx.fillStyle = '#000'; ctx.fillRect(x0, y0 + ss + 2, ss, 3);
       ctx.fillStyle = '#ffd43b'; ctx.fillRect(x0, y0 + ss + 2, ss * (1 - clamp(b.cd / mx, 0, 1)), 3);
     }
   }
@@ -230,6 +268,16 @@ function drawBoats() {
     const [wx, wy, dx] = pathPoint(b.path, b.pos);
     const [sx, sy] = w2s(wx, wy); if (sx < -30 || sx > cw + 30 || sy < -30 || sy > ch + 30) continue;
     const C = G.countries[b.owner];
+    if (b.kind === 'air') {
+      const [, , ddx, ddy] = pathPoint(b.path, b.pos); const ang = Math.atan2(ddy, ddx); const u = s / 4.5;
+      ctx.fillStyle = '#0005'; ctx.fillRect(Math.round(sx - 2 * u), Math.round(sy + 3 * u), 4 * u, 1.5 * u);
+      ctx.save(); ctx.translate(Math.round(sx), Math.round(sy - 2 * u)); ctx.rotate(ang);
+      ctx.fillStyle = '#000'; ctx.fillRect(-4.5 * u, -1 * u, 9 * u, 2 * u); ctx.fillRect(-1.5 * u, -4.5 * u, 3 * u, 9 * u); ctx.fillRect(-4.5 * u, -2.5 * u, 1.5 * u, 5 * u);
+      ctx.fillStyle = '#dfe6ee'; ctx.fillRect(-4 * u, -0.5 * u, 8 * u, 1 * u); ctx.fillStyle = C.color; ctx.fillRect(-1 * u, -4 * u, 2 * u, 8 * u); ctx.fillRect(-4 * u, -2 * u, 0.8 * u, 4 * u);
+      ctx.restore();
+      if (z >= 2) { ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(fmt(b.troops), sx, sy - s * 1.1); ctx.fillStyle = '#fff'; ctx.fillText(fmt(b.troops), sx, sy - s * 1.1); }
+      continue;
+    }
     // Kielwasser
     ctx.fillStyle = '#ffffff';
     for (let k = 1; k <= 4; k++) {
@@ -348,6 +396,10 @@ function drawMissiles() {
   const z = cam.z;
   for (const M of G.missiles) {
     const W_ = WEAPONS[M.type];
+    if (M.orbital) { // Zielpunkt des Satelliten
+      const [tx, ty] = w2s(M.tx + 0.5, M.ty + 0.5); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(nowMs / 60);
+      pixRing(tx, ty, W_.r * z * (1.6 - M.t), '#ff2d6f', Math.max(2, z * 0.5)); ctx.fillStyle = '#ff2d6f'; ctx.fillRect(tx - 1, 0, 2, ty); ctx.globalAlpha = 1; continue;
+    }
     // Zielmarkierung
     if (M.owner === G.player || owner[M.target] === G.player) {
       const [tx, ty] = w2s(M.tx + 0.5, M.ty + 0.5);
@@ -368,11 +420,12 @@ function drawMissiles() {
     for (let k = pts.length - 1; k >= 1; k--) { ctx.globalAlpha = 0.6 * (1 - k / pts.length); ctx.fillStyle = k < 3 ? '#ffb02e' : '#ddd'; ctx.fillRect(pts[k][0] - blk / 2, pts[k][1] - blk / 2, blk, blk); }
     ctx.globalAlpha = 1;
     const [mx, my] = pts[0]; const nx = pts[1] ? pts[0][0] - pts[1][0] : 1, ny = pts[1] ? pts[0][1] - pts[1][1] : 0;
-    const ang = Math.atan2(ny, nx); const big = W_.nuke ? (M.type === 'hbomb' ? 2.2 : 1.7) : 1.1;
+    const ang = Math.atan2(ny, nx); const big = W_.nuke ? (M.type === 'rakete' ? 1 : M.type === 'atom' ? 1.7 : 2.2) : M.type === 'neutron' ? 1.7 : M.type === 'rakete' ? 1.1 : 1.35;
     const u = Math.max(2, z * 0.45) * big;
     ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
     ctx.fillStyle = '#000'; ctx.fillRect(-3.5 * u, -1.1 * u, 6 * u, 2.2 * u);
-    ctx.fillStyle = W_.nuke ? (Math.floor(nowMs / 120) % 2 ? '#ffd43b' : '#222') : '#e6e9ee'; ctx.fillRect(-3 * u, -0.7 * u, 5 * u, 1.4 * u);
+    const bodyC = { anti: '#b04dff', neutron: '#c6ff00', emp: '#3ad0d8', streu: '#f5901e', bbrecher: '#5b6270' }[M.type];
+    ctx.fillStyle = W_.nuke ? (Math.floor(nowMs / 120) % 2 ? (bodyC || '#ffd43b') : '#222') : (bodyC || '#e6e9ee'); ctx.fillRect(-3 * u, -0.7 * u, 5 * u, 1.4 * u);
     ctx.fillStyle = '#e8413a'; ctx.fillRect(1.5 * u, -0.7 * u, 1 * u, 1.4 * u);
     ctx.fillStyle = Math.floor(nowMs / 60) % 2 ? '#ffd43b' : '#ff6a00'; ctx.fillRect(-4.5 * u, -0.5 * u, 1.2 * u, u);
     ctx.restore();
@@ -383,8 +436,9 @@ function drawMissiles() {
       const ix = lerp(M.sx, M.tx, M.icpt), iy = lerp(M.sy, M.ty, M.icpt);
       const ih = Math.sin(Math.PI * M.icpt) * Math.min(90, 12 + Math.hypot(M.tx - M.sx, M.ty - M.sy) * 0.35);
       const [isx, isy0] = w2s(ix + 0.5, iy + 0.5); const isy = isy0 - ih * z * 0.5;
-      ctx.fillStyle = '#bfe6ff';
-      for (let k = 0; k < 6; k++) { const qq = q - k * 0.05; if (qq < 0) break; ctx.globalAlpha = 1 - k / 6; ctx.fillRect(lerp(ssx, isx, qq) - blk / 2, lerp(ssy, isy, qq) - blk / 2, blk, blk); }
+      ctx.fillStyle = M.sam.laser ? '#ff3b6b' : '#bfe6ff';
+      if (M.sam.laser) { if (q > 0.75) ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = Math.max(2, z * 0.4); ctx.beginPath(); ctx.moveTo(ssx, ssy); ctx.lineTo(isx, isy); ctx.stroke(); }
+      else for (let k = 0; k < 6; k++) { const qq = q - k * 0.05; if (qq < 0) break; ctx.globalAlpha = 1 - k / 6; ctx.fillRect(lerp(ssx, isx, qq) - blk / 2, lerp(ssy, isy, qq) - blk / 2, blk, blk); }
       ctx.globalAlpha = 1;
     }
   }
@@ -409,6 +463,11 @@ function drawCursor() {
     ctx.globalAlpha = 0.25; pixCircle(sx + z / 2, sy + z / 2, R * z, '#ff3030', Math.max(2, z)); ctx.globalAlpha = 1;
     pixRing(sx + z / 2, sy + z / 2, R * z, '#ff3030', Math.max(2, z * 0.5));
     ctx.fillStyle = '#fff'; ctx.fillRect(sx + z / 2 - 8, sy + z / 2 - 1, 16, 2); ctx.fillRect(sx + z / 2 - 1, sy + z / 2 - 8, 2, 16);
+  } else if (mode && mode.kind === 'ability') {
+    const col = mode.type === 'luft' ? '#7fe8ff' : '#c58bff';
+    pixRing(sx + z / 2, sy + z / 2, (mode.type === 'propaganda' ? 8 : 4) * z, col, Math.max(2, z * 0.5));
+    ctx.fillStyle = col; ctx.fillRect(sx + z / 2 - 8, sy + z / 2 - 1, 16, 2); ctx.fillRect(sx + z / 2 - 1, sy + z / 2 - 8, 2, 16);
+    if (mode.type === 'luft') for (const b of P().blds) if (b.type === 'flughafen') { const [ax, ay] = w2s(b.x + 0.5, b.y + 0.5); ctx.globalAlpha = 0.5; pixRing(ax, ay, AIR_RANGE * z, '#7fe8ff', Math.max(2, z * 0.4)); ctx.globalAlpha = 1; }
   } else if (z >= 3) {
     ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1; ctx.strokeRect(sx + .5, sy + .5, z - 1, z - 1);
   }

@@ -214,17 +214,34 @@ UI.renderTab = function () {
       tb.appendChild(d);
     }
   } else if (UI.tab === 'weapons') {
-    for (const k in WEAPONS) {
+    for (const k of WEAPON_ORDER) {
       const Wp = WEAPONS[k]; const d = document.createElement('div'); d.className = 'card'; d.dataset.w = k; d.title = Wp.desc;
-      d.innerHTML = `<img src="${SPR_URL[Wp.icon]}"><div class="nm">${Wp.name.replace('stoffb', 'stoff&shy;b')}</div><div class="cost">${iconImg('coin')}<span>${fmt(Wp.cost)}</span></div><div class="lk"></div>`;
+      d.innerHTML = `<img src="${SPR_URL[Wp.icon]}"><div class="nm">${Wp.name}</div><div class="cost">${iconImg('coin')}<span>${fmt(Wp.cost)}</span></div><div class="lk"></div><div class="cd"></div>`;
       d.onclick = () => {
         if (!weaponUnlocked(me, k)) { fail('Benötigt Forschung: ' + RESEARCH[Wp.req].name); return; }
-        if (!me.bc.silo) { fail('Baue zuerst ein Raketensilo!'); return; }
+        if (!Wp.noSilo && !me.bc.silo) { fail('Baue zuerst ein Raketensilo!'); return; }
         setMode(UI.mode && UI.mode.kind === 'weapon' && UI.mode.type === k ? null : { kind: 'weapon', type: k }); SFX.play('click');
       };
       tb.appendChild(d);
     }
     const info = document.createElement('div'); info.className = 'card'; info.style.width = '170px'; info.style.cursor = 'default'; info.id = 'siloInfo';
+    tb.appendChild(info);
+  } else if (UI.tab === 'actions') {
+    for (const k of ABILITY_ORDER) {
+      const A = ABILITIES[k]; const d = document.createElement('div'); d.className = 'card'; d.dataset.a = k; d.title = A.desc;
+      d.innerHTML = `<img src="${SPR_URL[A.icon]}"><div class="nm">${A.name}</div><div class="cost">${A.cost ? iconImg('coin') + '<span>' + fmt(A.cost) + '</span>' : '<span>gratis</span>'}</div><div class="lk"></div><div class="cd"></div>`;
+      d.onclick = () => {
+        SFX.play('click');
+        if (!abilityUnlocked(me, k)) { fail('Benötigt Forschung: ' + RESEARCH[A.req].name); return; }
+        if (A.bld && !me.bc[A.bld]) { fail(`Baue zuerst einen ${BUILDINGS[A.bld].name}!`); return; }
+        const rdy = abilityReady(me, k); if (rdy > 0) { fail(`Erst in ${Math.ceil(rdy)} s wieder bereit`); return; }
+        if (A.target) { setMode(UI.mode && UI.mode.kind === 'ability' && UI.mode.type === k ? null : { kind: 'ability', type: k }); return; }
+        const err = useAbility(me, k, -1); if (err) fail(err); else { SFX.play('research'); UI.updateHUD(); UI.refreshCards(); }
+      };
+      tb.appendChild(d);
+    }
+    const info = document.createElement('div'); info.className = 'card'; info.style.width = '190px'; info.style.cursor = 'default';
+    info.innerHTML = `<div class="nm">Aktionen</div><div style="font-size:16px;line-height:1.05;text-align:center">Spezialfähigkeiten mit Abklingzeit. Neue Aktionen schaltest du in der Forschung frei.</div>`;
     tb.appendChild(info);
   }
   UI.refreshCards();
@@ -238,8 +255,16 @@ UI.refreshCards = function () {
     d.querySelector('.lk').textContent = un ? '' : '🔒 ' + RESEARCH[BUILDINGS[k].req].name;
     d.classList.toggle('sel', !!(UI.mode && UI.mode.kind === 'build' && UI.mode.type === k));
   });
+  $$('#tabBody .card[data-a]').forEach(d => {
+    const k = d.dataset.a, A = ABILITIES[k], un = abilityUnlocked(me, k), rdy = abilityReady(me, k);
+    d.classList.toggle('locked', !un); d.classList.toggle('poor', un && me.money < A.cost); d.classList.toggle('cool', un && rdy > 0);
+    d.querySelector('.lk').textContent = un ? '' : '🔒 ' + RESEARCH[A.req].name;
+    d.querySelector('.cd').textContent = un && rdy > 0 ? fmtTime(rdy) : '';
+    d.classList.toggle('sel', !!(UI.mode && UI.mode.kind === 'ability' && UI.mode.type === k));
+  });
   $$('#tabBody .card[data-w]').forEach(d => {
     const k = d.dataset.w, un = weaponUnlocked(me, k);
+    const oc = WEAPONS[k].noSilo && me.orbCd > 0; d.querySelector('.cd').textContent = un && oc ? fmtTime(me.orbCd) : ''; d.classList.toggle('cool', un && oc);
     d.classList.toggle('locked', !un); d.classList.toggle('poor', un && me.money < WEAPONS[k].cost);
     d.querySelector('.lk').textContent = un ? '' : '🔒 ' + RESEARCH[WEAPONS[k].req].name;
     d.classList.toggle('sel', !!(UI.mode && UI.mode.kind === 'weapon' && UI.mode.type === k));
@@ -247,8 +272,8 @@ UI.refreshCards = function () {
   const si = $('#siloInfo');
   if (si) {
     const silos = me.blds.filter(b => b.type === 'silo'), ready = silos.filter(s => s.cd <= 0).length;
-    const sams = me.blds.filter(b => b.type === 'abwehr').length, bunk = me.blds.filter(b => b.type === 'bunker').length;
-    si.innerHTML = `<div class="nm">Arsenal</div><div style="font-size:17px;line-height:1.1;text-align:center">Silos: ${silos.length} (bereit: ${ready})<br>Abwehr: ${sams}<br>Bunker: ${bunk}</div>`;
+    const sams = me.blds.filter(b => b.type === 'abwehr').length, bunk = me.blds.filter(b => b.type === 'bunker').length, las = me.bc.laser;
+    si.innerHTML = `<div class="nm">Arsenal</div><div style="font-size:17px;line-height:1.1;text-align:center">Silos: ${silos.length} (bereit: ${ready})<br>Abwehr: ${sams}${las ? ' · Laser: ' + las : ''}<br>Bunker: ${bunk}</div>`;
   }
   $('#btnNaval').classList.toggle('active', !!(UI.mode && UI.mode.kind === 'naval'));
 };
@@ -260,6 +285,7 @@ function setMode(m) {
     if (m.kind === 'build') chip.textContent = `Bauen: ${BUILDINGS[m.type].name} ✕`;
     else if (m.kind === 'weapon') chip.textContent = `Ziel wählen: ${WEAPONS[m.type].name} ✕`;
     else if (m.kind === 'naval') chip.textContent = `Seeangriff: Ziel an einer Küste wählen ✕`;
+    else if (m.kind === 'ability') chip.textContent = `${ABILITIES[m.type].name.replace('\u00ad', '')}: Ziel wählen ✕`;
   }
   UI.refreshCards();
 }
@@ -301,6 +327,7 @@ function advisorTick() {
     ['hafen', borderLen(me.id, 0) === 0 && !me.bc.hafen && can('hafen'), 'Kein neutrales Land mehr in Reichweite? Baue einen Hafen an der Küste für Seeangriffe.'],
     ['attack', borderLen(me.id, 0) === 0 && weak && me.troops > me.maxTroops * 0.85 && !myAtk.length && me.troops > weak.troops * 1.5,
       `Deine Armee ist fast voll. ${weak ? weak.name : ''} ist ein schwächerer Nachbar – greif an!`],
+    ['actions', ABILITY_ORDER.some(k => abilityUnlocked(me, k) && !abilityReady(me, k) && me.money >= ABILITIES[k].cost), 'Du hast eine Aktion bereit – schau in den Reiter „Aktionen“ (z. B. Kriegsanleihe, Mobilmachung, Sabotage).'],
     ['ally', !me.allies.size && G.time > 420, 'Unter „Diplomatie“ kannst du Bündnisse schließen – Verbündete greifen dich nicht an.'],
   ];
   for (const [id, cond, text] of tips) {
@@ -313,7 +340,7 @@ function advisorTick() {
 $('#btnIndex').onclick = () => { SFX.play('click'); showIndex(UI.indexTab || 'build'); };
 function showIndex(tab) {
   const me = P(); UI.modalKind = 'index'; UI.indexTab = tab;
-  let h = `<h2>Index</h2><div class="idxHead"><button class="btn${tab === 'build' ? ' active' : ''}" data-it="build">Gebäude</button><button class="btn${tab === 'weapons' ? ' active' : ''}" data-it="weapons">Waffen</button>
+  let h = `<h2>Index</h2><div class="idxHead"><button class="btn${tab === 'build' ? ' active' : ''}" data-it="build">Gebäude</button><button class="btn${tab === 'weapons' ? ' active' : ''}" data-it="weapons">Waffen</button><button class="btn${tab === 'actions' ? ' active' : ''}" data-it="actions">Aktionen</button>
     <span style="color:#9fb0cc">Was macht was? Tippe auf „Bauen“, um direkt loszulegen.</span></div><div class="idxGrid">`;
   if (tab === 'build') {
     for (const k of BUILD_ORDER) {
@@ -329,21 +356,29 @@ function showIndex(tab) {
       Jedes weitere Gebäude derselben Art kostet <b>13% mehr</b>. Wird das Gebiet erobert, <b>gehört das Gebäude dem Eroberer</b>. Atomar getroffene Gebäude werden <b>zerstört</b>.
       Ab dem <b>10. Gebäude</b> einer Art (Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor) wirkt jedes weitere etwas schwächer.
       Ab Zoomstufe ~3 siehst du die Gebäude als Symbole auf der Karte.</div>`;
+  } else if (tab === 'actions') {
+    for (const k of ABILITY_ORDER) {
+      const A = ABILITIES[k], un = abilityUnlocked(me, k);
+      h += `<div class="idx${un ? '' : ' locked'}"><div class="top"><div class="ic"><img src="${SPR_URL[A.icon]}" alt=""></div>
+        <div><div class="nm">${A.name}</div><div class="cat">Aktion${A.target ? ' · Ziel auf der Karte wählen' : ' · wirkt sofort'}</div></div></div>
+        <div class="meta"><span>Kosten: <b>${A.cost ? fmt(A.cost) : 'gratis'}</b></span><span>Abklingzeit: <b>${fmtTime(A.cd)}</b></span>
+        <span class="${un ? 'ok' : 'lock'}">${un ? '✔' : '🔒'} ${RESEARCH[A.req].name}</span>${A.bld ? `<span>Braucht ${BUILDINGS[A.bld].name}</span>` : ''}</div>
+        <ul><li>${A.desc}</li></ul></div>`;
+    }
+    h += `</div><div class="idxRules"><b>Aktionen</b> findest du unten im Reiter „Aktionen“. Sie geben dir keine %-Boni, sondern lösen sofort etwas aus – danach müssen sie sich wieder aufladen.</div>`;
   } else {
-    for (const k in WEAPONS) {
+    for (const k of WEAPON_ORDER) {
       const Wp = WEAPONS[k], un = weaponUnlocked(me, k);
       const r = k === 'rakete' ? `${me.mods.rocketR} Felder` : `${Wp.r} Felder`;
-      const fx = k === 'rakete'
-        ? ['Zerstört Gebäude im Einschlagsradius', 'Tötet ca. 4% der Truppen des getroffenen Landes', 'Ideal gegen Silos, Abwehr und Militärbasen']
-        : ['Macht das Land im Radius neutral', `Verstrahlt das Gebiet ca. ${Math.round(Wp.radT / 60 * 10) / 10} Min. lang – niemand kann es betreten`, 'Vernichtet Gebäude, viele Truppen und Einwohner', 'Alle anderen Länder mögen dich danach weniger'];
+      const fx = Wp.fx || ['Macht das Land im Radius neutral', `Verstrahlt das Gebiet ca. ${Math.round(Wp.radT / 60 * 10) / 10} Min. lang – niemand kann es betreten`, 'Vernichtet Gebäude, viele Truppen und Einwohner', 'Alle anderen Länder mögen dich danach weniger'];
       h += `<div class="idx${un ? '' : ' locked'}"><div class="top"><div class="ic"><img src="${SPR_URL[Wp.icon]}" alt=""></div>
-        <div><div class="nm">${Wp.name}</div><div class="cat">Waffe · braucht Raketensilo</div></div></div>
+        <div><div class="nm">${Wp.name}</div><div class="cat">Waffe · ${Wp.noSilo ? 'braucht kein Silo' : 'braucht Raketensilo'}</div></div></div>
         <div class="meta"><span>Kosten: <b>${fmt(Wp.cost)}</b></span><span>Radius: <b>${r}</b></span><span>Nachladen: <b>${Wp.cd} s</b></span>
         <span class="${un ? 'ok' : 'lock'}">${un ? '✔' : '🔒'} ${RESEARCH[Wp.req].name}</span></div>
-        <ul>${fx.map(t => `<li>${t}</li>`).join('')}</ul><div class="tip">Abfangchance durch gegnerische Raketenabwehr: ${Math.round(Wp.icpt * 100)}%.</div></div>`;
+        <ul>${fx.map(t => `<li>${t}</li>`).join('')}</ul><div class="tip">${Wp.icpt ? `Abfangchance durch gegnerische Raketenabwehr: ${Math.round(Wp.icpt * 100)}%, durch Laserabwehr: ${k === 'anti' ? 40 : 75}%.` : 'Kann nicht abgefangen werden.'}</div></div>`;
     }
     h += `</div><div class="idxRules"><b>Weg zu den Atomwaffen:</b> Raketentechnik → Lenkraketen → Urananreicherung → Kernspaltung (Atombombe) → Kernfusion (Wasserstoffbombe).
-      <b>Schutz:</b> Raketenabwehr (Radar) und Atombunker (Kernspaltung).</div>`;
+      <b>Superwaffe:</b> Kernfusion + Orbitalwaffen → Antimaterie. <b>Schutz:</b> Raketenabwehr (Radar), Laserabwehr (Laserwaffen), Atombunker (Kernspaltung), Zivilschutz.</div>`;
   }
   const m = openModal(h);
   m.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { SFX.play('click'); showIndex(b.dataset.it); });
@@ -370,7 +405,7 @@ function showResearch() {
     h += '</div>';
   });
   h += '</div>';
-  const m = openModal(h);
+  const m = openModal(h, 'wide');
   m.querySelectorAll('.rnode.avail').forEach(n => n.onclick = () => {
     const k = n.dataset.r; if (me.rp < RESEARCH[k].cost) { fail('Nicht genug Forschungspunkte'); return; }
     doResearch(me, k); UI.renderTab(); showResearch();
@@ -577,6 +612,18 @@ function onMapClick(sx, sy) {
   if (m && m.kind === 'weapon') {
     if (i < 0) return;
     const err = launchMissile(me, m.type, i); if (err) fail(err); else { logMsg(`${WEAPONS[m.type].name} gestartet!`, WEAPONS[m.type].nuke ? 'nuke' : ''); UI.updateHUD(); }
+    return;
+  }
+  if (m && m.kind === 'ability') {
+    if (i < 0) return;
+    if (m.type === 'luft') {
+      const troops = me.troops * UI.slider / 100, A = ABILITIES.luft;
+      const rdy = abilityReady(me, 'luft'); if (rdy > 0) { fail(`Flugzeuge erst in ${Math.ceil(rdy)} s wieder bereit`); return; }
+      const err = launchAir(me, i, troops); if (err) fail(err);
+      else { me.abCd.luft = G.time + A.cd; SFX.play('plane'); logMsg(`Luftlandung mit ${fmt(troops)} Truppen gestartet!`); FX.add({ type: 'target', x: i % W, y: (i / W) | 0, dur: 600 }); setMode(null); }
+      UI.updateHUD(); return;
+    }
+    const err = useAbility(me, m.type, i); if (err) fail(err); else { SFX.play('spy'); setMode(null); UI.updateHUD(); }
     return;
   }
   if (i < 0 || !land[i]) return;

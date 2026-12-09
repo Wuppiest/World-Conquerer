@@ -25,14 +25,14 @@ function newCountry(o) {
     cells: 0, list: [], money: o.money || 1800, pop: 2500, troops: 700, rp: 0, research: new Set(), bc: {}, blds: [], allies: new Set(),
     rel: new Float32Array(MAXC), pers: o.pers || null, mods: null, maxPop: 0, maxTroops: 1, income: 0, rpRate: 0,
     think: rand() * 3, nextNuke: 60 + rand() * 120, nextDiplo: 10 + rand() * 30, goalR: null, wantB: null, lx: 0, ly: 0, lsize: 0, peak: 0,
-    killedBy: 0, capX: 0, capY: 0, lastAtkBy: 0, lastAtkT: -99, breakT: -999
+    killedBy: 0, capX: 0, capY: 0, lastAtkBy: 0, lastAtkT: -99, breakT: -999, abCd: {}, orbCd: 0, offN: 0, nextAb: 30 + rand() * 60
   };
   for (const k of BUILD_ORDER) C.bc[k] = 0;
   G.countries.push(C); calcMods(C); return C;
 }
 function calcMods(C) {
   const m = { income: 1, pop: 1, popGrowth: 1, maxTroops: 1, recruit: 1, research: 1, defense: 1, atkCost: 1, atkSpeed: 1, boatSpeed: 1, trade: 1,
-    samBonus: 0, rocketR: 4, rocketSpd: 1, cityDisc: 1, bldDisc: 1 };
+    samBonus: 0, rocketR: 4, rocketSpd: 1, cityDisc: 1, bldDisc: 1, loot: 0, civil: 1, ignoreBase: false, robot: 0, samRange: 1 };
   const d = G.dc;
   if (!C.isPlayer) { m.income *= d.inc; m.recruit *= d.trp; m.maxTroops *= d.trp; m.research *= d.rp; m.defense *= 0.85 + 0.15 * d.trp; }
   else { m.income *= d.pInc || 1; m.recruit *= d.pTrp || 1; m.maxTroops *= d.pTrp || 1; m.defense *= d.pDef || 1; }
@@ -160,19 +160,22 @@ function destroyBuilding(id, by) {
 const BLD_SOFT = 10;
 const effN = n => n <= BLD_SOFT ? n : BLD_SOFT + Math.pow(n - BLD_SOFT, 0.7);
 function econ(C, dt) {
-  const m = C.mods, bc = C.bc;
-  const b = { dorf: effN(bc.dorf), stadt: effN(bc.stadt), fabrik: effN(bc.fabrik), kaserne: effN(bc.kaserne), basis: effN(bc.basis), labor: effN(bc.labor) };
+  const m = C.mods; let bc = C.bc;
+  if (C.offN) { bc = {}; for (const k of BUILD_ORDER) bc[k] = 0; for (const x of C.blds) if (!(x.off > 0)) bc[x.type]++; } // EMP: ausgefallene Gebäude zählen nicht
+  const b = { dorf: effN(bc.dorf), stadt: effN(bc.stadt), fabrik: effN(bc.fabrik), kaserne: effN(bc.kaserne), basis: effN(bc.basis), labor: effN(bc.labor),
+    bank: effN(bc.bank), uni: effN(bc.uni), akw: effN(bc.akw) };
   const cp = Math.pow(C.cells, 0.85);
   C.maxPop = (1500 + cp * 55 + b.dorf * 3000 + b.stadt * 12000) * m.pop;
   if (C.pop < C.maxPop) C.pop = Math.min(C.maxPop, C.pop + ((C.maxPop - C.pop) * 0.025 + 6) * dt * m.popGrowth);
   else C.pop -= (C.pop - C.maxPop) * 0.05 * dt;
   C.maxTroops = Math.max(100, (C.pop * 0.3 + b.kaserne * 1500 + b.basis * 5000) * m.maxTroops);
-  const rec = (20 + C.pop * 0.003 + b.kaserne * 60) * m.recruit;
+  const rec = (20 + C.pop * 0.003 + b.kaserne * 60 + m.robot) * m.recruit;
   if (C.troops < C.maxTroops) C.troops = Math.min(C.maxTroops, C.troops + rec * dt * clamp((1 - C.troops / C.maxTroops) * 2.2, 0.08, 1));
   else C.troops -= (C.troops - C.maxTroops) * 0.03 * dt;
-  C.income = (8 + Math.pow(C.cells, 0.8) * 0.3 + C.pop * 0.0015 + b.fabrik * 18 + b.stadt * 8) * m.income;
+  C.income = (8 + Math.pow(C.cells, 0.8) * 0.3 + C.pop * 0.0015 + b.fabrik * 18 + b.stadt * 8 + b.akw * 60) * m.income
+    + b.bank * Math.min(40, Math.max(0, C.money) * 0.002);
   C.money += C.income * dt;
-  C.rpRate = (0.12 + b.labor * 1.0) * m.research;
+  C.rpRate = (0.12 + b.labor * 1.0 + b.uni * 3 + b.akw * 1.5) * m.research;
   C.rp += C.rpRate * dt;
   if (C.cells > C.peak) C.peak = C.cells;
 }
@@ -242,10 +245,11 @@ function pickFront(at) {
   }
   const c = f[bk]; f[bk] = f[n - 1]; f.pop(); at.set.delete(c); return c;
 }
-function defMult(D, c) {
+function defMult(D, c, A) {
   let m = D.mods.defense * (1 + 0.6 * clamp(1 - D.cells / 1200, 0, 1));
+  if (A && A.mods.ignoreBase) return m; // Panzerdivision
   const cx = c % W, cy = (c / W) | 0;
-  for (const b of D.blds) if (b.type === 'basis') {
+  for (const b of D.blds) if (b.type === 'basis' && !(b.off > 0)) {
     const dx = wrapDX(b.x - cx), dy = b.y - cy; if (dx * dx + dy * dy < BASE_RADIUS * BASE_RADIUS) { m *= 1.5; break; }
   }
   return m;
@@ -271,12 +275,12 @@ function attackTick(at) {
     if (!D) cost = (2 + A.cells * 0.0012) * A.mods.atkCost;
     else {
       const dens = D.troops / Math.max(1, D.cells);
-      cost = (2 + dens * 2 * defMult(D, c)) * A.mods.atkCost * over; loss = dens;
+      cost = (2 + dens * 2 * defMult(D, c, A)) * A.mods.atkCost * over; loss = dens;
     }
     if (at.troops < cost) { at.troops = 0; endAttack(at, false); return; }
     at.troops -= cost;
     if (D) { D.troops = Math.max(0, D.troops - loss); D.pop = Math.max(0, D.pop - D.pop / Math.max(1, D.cells) * 0.6); }
-    setOwner(c, at.a); flashCell(c); got++;
+    setOwner(c, at.a); flashCell(c); got++; if (A.mods.loot) A.money += A.mods.loot;
     if (!at.alive) return;
     addFrontNb(at, c);
     at.acc -= 1;
@@ -336,6 +340,7 @@ function boatArrive(b) {
     return;
   }
   const L = b.land, t = owner[L];
+  if (b.kind === 'air') FX.add({ type: 'para', x: L % W, y: (L / W) | 0, dur: 1200 });
   if (t === b.owner) { C.troops += b.troops; return; }
   if (rad[L] || (t > 0 && (isAllied(b.owner, t) || !G.countries[t].alive))) { C.troops += b.troops * 0.5; return; }
   let troops = b.troops;
@@ -350,7 +355,7 @@ function boatArrive(b) {
     at = { id: G.nextAid++, a: b.owner, t, troops, start: troops, front: [], set: new Set(), acc: 0, alive: true, fx: L % W, fy: (L / W) | 0, rebuilt: 2 };
     addFrontNb(at, L); if (at.front.length) G.attacks.push(at); else C.troops += troops;
   }
-  if (t > 0 && G.countries[t].isPlayer) logMsg(`${C.name} ist an deiner Küste gelandet!`, 'bad');
+  if (t > 0 && G.countries[t].isPlayer) logMsg(b.kind === 'air' ? `Fallschirmjäger von ${C.name} landen in deinem Land!` : `${C.name} ist an deiner Küste gelandet!`, 'bad');
 }
 function boatsTick(dt) {
   for (const b of G.boats) {
@@ -429,80 +434,130 @@ function weaponUnlocked(C, type) { return C.research.has(WEAPONS[type].req); }
 function launchMissile(C, type, target) {
   const Wp = WEAPONS[type];
   if (!weaponUnlocked(C, type)) return 'Forschung benötigt: ' + RESEARCH[Wp.req].name;
-  const silos = C.blds.filter(b => b.type === 'silo');
-  if (!silos.length) return 'Du brauchst ein Raketensilo!';
-  const ready = silos.filter(s => s.cd <= 0);
-  if (!ready.length) return 'Alle Silos laden noch nach…';
+  if (target < 0) return 'Ungültiges Ziel';
+  let sx, sy, s = null;
+  if (Wp.noSilo) {
+    if (C.orbCd > 0) return `Satellit lädt noch (${Math.ceil(C.orbCd)} s)`;
+  } else {
+    const silos = C.blds.filter(b => b.type === 'silo');
+    if (!silos.length) return 'Du brauchst ein Raketensilo!';
+    const ready = silos.filter(x => x.cd <= 0 && !(x.off > 0));
+    if (!ready.length) return silos.some(x => x.off > 0) && !silos.some(x => x.cd <= 0 && !(x.off > 0)) ? 'Deine Silos sind durch EMP lahmgelegt!' : 'Alle Silos laden noch nach…';
+    ready.sort((a, b) => cellDist(a.cell, target) - cellDist(b.cell, target)); s = ready[0];
+  }
   if (C.money < Wp.cost) return 'Zu wenig Geld';
   const to = owner[target];
   if (to > 0 && isAllied(C.id, to)) return 'Du kannst keine Verbündeten angreifen';
-  ready.sort((a, b) => cellDist(a.cell, target) - cellDist(b.cell, target));
-  const s = ready[0]; C.money -= Wp.cost; s.cd = Wp.cd;
-  const tx0 = target % W, ty = (target / W) | 0; const tx = s.x + wrapDX(tx0 - s.x);
-  const dist = Math.hypot(tx - s.x, ty - s.y);
+  C.money -= Wp.cost;
+  const tx0 = target % W, ty = (target / W) | 0;
+  if (s) { s.cd = Wp.cd; sx = s.x; sy = s.y; } else { C.orbCd = Wp.cd; sx = tx0; sy = ty; }
+  const tx = sx + wrapDX(tx0 - sx);
+  const dist = Math.hypot(tx - sx, ty - sy);
   const spd = Wp.speed * (type === 'rakete' ? C.mods.rocketSpd : 1);
-  const M = { owner: C.id, type, sx: s.x, sy: s.y, tx, ty, t: 0, dur: Math.max(1.4, dist / spd), icpt: -1, sam: null, target };
-  // Abfangen durch Raketenabwehr (Ziel + Verbündete)
+  const M = { owner: C.id, type, sx, sy, tx, ty, t: 0, dur: Wp.noSilo ? 0.9 : Math.max(1.4, dist / spd), icpt: -1, sam: null, target, orbital: !!Wp.noSilo };
+  // Abfangen durch Raketen- und Laserabwehr (Ziel + Verbündete)
   if (to > 0) {
-    const defs = [to, ...G.countries[to].allies];
-    outer: for (const d of defs) {
-      const D = G.countries[d]; if (!D.alive) continue;
-      for (const sam of D.blds) if (sam.type === 'abwehr' && sam.cd <= 0 && cellDist(sam.cell, target) <= SAM_RANGE) {
-        sam.cd = 6;
-        if (rand() < Wp.icpt + D.mods.samBonus) { M.icpt = 0.6 + rand() * 0.25; M.sam = { x: sam.x, y: sam.y, owner: d }; break outer; }
+    if (Wp.icpt > 0) {
+      const defs = [to, ...G.countries[to].allies];
+      outer: for (const d of defs) {
+        const D = G.countries[d]; if (!D.alive) continue;
+        for (const sam of D.blds) {
+          if ((sam.type !== 'abwehr' && sam.type !== 'laser') || sam.cd > 0 || sam.off > 0) continue;
+          const laser = sam.type === 'laser';
+          if (cellDist(sam.cell, target) > (laser ? LASER_RANGE : SAM_RANGE) * D.mods.samRange) continue;
+          sam.cd = laser ? 3 : 6;
+          const ch = laser ? (type === 'anti' ? 0.4 : 0.75) + D.mods.samBonus * 0.5 : Wp.icpt + D.mods.samBonus;
+          if (rand() < ch) { M.icpt = 0.6 + rand() * 0.25; M.sam = { x: sam.x, y: sam.y, owner: d, laser }; break outer; }
+        }
       }
     }
     const D = G.countries[to];
     addRel(to, C.id, -Wp.hate); D.lastAtkBy = C.id; D.lastAtkT = G.time;
-    if (D.isPlayer) { logMsg(Wp.nuke ? `☢ ${Wp.name} von ${C.name} im Anflug!` : `${C.name} feuert eine Rakete auf dich!`, Wp.nuke ? 'nuke' : 'bad'); SFX.play('alarm'); }
+    if (D.isPlayer) { logMsg(Wp.nuke || type === 'neutron' ? `☢ ${Wp.name.replace('­', '')} von ${C.name} im Anflug!` : Wp.noSilo ? `${C.name} feuert einen Orbitalschlag auf dich!` : `${C.name} feuert eine ${Wp.name.replace('­', '')} auf dich!`, Wp.nuke ? 'nuke' : 'bad'); SFX.play('alarm'); }
   }
-  if (Wp.nuke) for (const O of G.countries) if (O && O.alive && O.id !== C.id) addRel(O.id, C.id, -6);
+  if (Wp.nuke) for (const O of G.countries) if (O && O.alive && O.id !== C.id) addRel(O.id, C.id, type === 'anti' ? -12 : -6);
   G.missiles.push(M);
-  if (C.isPlayer || to === G.player || onScreen(s.x, s.y, 50)) SFX.play('launch');
+  if (C.isPlayer || to === G.player || onScreen(sx, sy, 50)) SFX.play(Wp.noSilo ? 'laser' : 'launch');
   return null;
 }
 function bunkerProtects(o, i) {
   const C = G.countries[o]; const x = i % W, y = (i / W) | 0;
-  for (const b of C.blds) if (b.type === 'bunker') { const dx = wrapDX(b.x - x), dy = b.y - y; if (dx * dx + dy * dy <= BUNKER_RADIUS * BUNKER_RADIUS) return true; }
+  for (const b of C.blds) if (b.type === 'bunker' && !(b.off > 0)) { const dx = wrapDX(b.x - x), dy = b.y - y; if (dx * dx + dy * dy <= BUNKER_RADIUS * BUNKER_RADIUS) return true; }
   return false;
 }
-function impact(M) {
-  const Wp = WEAPONS[M.type], A = G.countries[M.owner];
-  const tx = ((Math.round(M.tx) % W) + W) % W, ty = Math.round(M.ty);
-  const R = M.type === 'rakete' ? A.mods.rocketR : Wp.r;
-  FX.explosion(tx, ty, R, M.type);
-  const lost = new Map(), hit = new Set(), prot = new Set();
-  G.lastCause = M.owner;
+// Alle Felder im Radius durchgehen
+function forDisk(tx, ty, R, fn) {
   for (let dy = -R; dy <= R; dy++) {
     const y = ty + dy; if (y < 0 || y >= H) continue;
     for (let dx = -R; dx <= R; dx++) {
       const d = Math.sqrt(dx * dx + dy * dy); if (d > R) continue;
-      const i = y * W + ((tx + dx + W) % W); if (!land[i]) continue;
-      const o = owner[i]; if (o > 0) hit.add(o);
-      if (Wp.nuke) {
-        let p = d < R * 0.6 ? 1 : 1 - (d - R * 0.6) / (R * 0.4);
-        if (o > 0 && bunkerProtects(o, i)) { p *= 0.2; prot.add(o); }
-        if (rand() < p) {
-          if (o > 0) { lost.set(o, (lost.get(o) || 0) + 1); setOwner(i, 0); }
-          else if (bldAt[i]) destroyBuilding(bldAt[i], 0);
-          const t = Math.round(Wp.radT * 2 * (1 - d / R * 0.5) * rf(0.8, 1.1));
-          if (!rad[i]) G.radList.push(i); rad[i] = Math.max(rad[i], t); markDirty(i);
-        }
-      } else if (bldAt[i] && d <= R) {
-        const b = G.buildings.get(bldAt[i]);
-        if (b && !(b.type === 'bunker' && rand() < 0.7)) destroyBuilding(bldAt[i], M.owner);
-      }
+      const i = y * W + ((tx + dx + W) % W); if (land[i]) fn(i, d);
     }
   }
-  G.lastCause = 0;
-  for (const o of hit) {
-    const C = G.countries[o]; if (!C.alive) continue;
-    if (Wp.nuke) {
-      const l = lost.get(o) || 0, f = l / Math.max(1, C.cells + l), k = prot.has(o) ? 0.5 : 1;
-      C.troops *= 1 - Math.min(0.75, (f * 2.5 + 0.08) * k); C.pop *= 1 - Math.min(0.75, (f * 2 + 0.1) * k);
-      if (C.isPlayer && l) logMsg(`☢ Atomschlag! Du hast ${fmt(l)} Felder Land verloren.`, 'nuke');
-    } else { C.troops = Math.max(0, C.troops * 0.96 - 250); C.pop *= 0.985; }
+}
+function impact(M) {
+  const Wp = WEAPONS[M.type], A = G.countries[M.owner], kind = Wp.kind;
+  const tx = ((Math.round(M.tx) % W) + W) % W, ty = Math.round(M.ty);
+  const R = M.type === 'rakete' ? A.mods.rocketR : Wp.r;
+  FX.explosion(tx, ty, R, M.type);
+  const hit = new Map(); // Land -> getroffene Felder
+  const addHit = i => { const o = owner[i]; if (o > 0) hit.set(o, (hit.get(o) || 0) + 1); };
+  G.lastCause = M.owner;
+  if (kind === 'nuke' || kind === 'anti' || kind === 'orbital') {
+    const lost = new Map(), prot = new Set();
+    forDisk(tx, ty, R, (i, d) => {
+      addHit(i); const o = owner[i];
+      let p = kind === 'orbital' ? 1 : d < R * 0.6 ? 1 : 1 - (d - R * 0.6) / (R * 0.4);
+      if (o > 0 && kind !== 'orbital' && bunkerProtects(o, i)) { p *= kind === 'anti' ? 0.5 : 0.2; prot.add(o); }
+      if (rand() < p) {
+        if (o > 0) { lost.set(o, (lost.get(o) || 0) + 1); setOwner(i, 0); }
+        else if (bldAt[i]) destroyBuilding(bldAt[i], 0);
+        if (Wp.radT) { const t = Math.round(Wp.radT * 2 * (1 - d / R * 0.5) * rf(0.8, 1.1)); if (!rad[i]) G.radList.push(i); rad[i] = Math.max(rad[i], t); }
+        markDirty(i);
+      }
+    });
+    G.lastCause = 0;
+    for (const [o] of hit) {
+      const C = G.countries[o]; if (!C.alive) continue;
+      const l = lost.get(o) || 0, f = l / Math.max(1, C.cells + l), k = (prot.has(o) ? 0.5 : 1) * C.mods.civil;
+      const base = kind === 'orbital' ? 0.03 : 0.08;
+      C.troops *= 1 - Math.min(0.75, (f * 2.5 + base) * k); C.pop *= 1 - Math.min(0.75, (f * 2 + base + 0.02) * k);
+      if (C.isPlayer && l) logMsg(kind === 'orbital' ? `Orbitalschlag! Du hast ${fmt(l)} Felder Land verloren.` : `☢ ${kind === 'anti' ? 'Antimaterie' : 'Atom'}schlag! Du hast ${fmt(l)} Felder Land verloren.`, 'nuke');
+    }
+    return;
   }
+  if (kind === 'neutron') {
+    forDisk(tx, ty, R, i => { addHit(i); if (rand() < 0.3) flashCell(i); });
+    G.lastCause = 0;
+    for (const [o, n] of hit) {
+      const C = G.countries[o]; if (!C.alive) continue;
+      const f = n / Math.max(1, C.cells), k = C.mods.civil;
+      C.troops *= 1 - Math.min(0.8, (f * 4 + 0.2) * k); C.pop *= 1 - Math.min(0.7, (f * 3 + 0.15) * k);
+      if (C.isPlayer) logMsg('☢ Neutronenbombe! Deine Truppen und Einwohner im Gebiet sind tot.', 'nuke');
+    }
+    return;
+  }
+  if (kind === 'emp') {
+    let n = 0;
+    forDisk(tx, ty, R, i => { addHit(i); if (bldAt[i]) { const b = G.buildings.get(bldAt[i]); if (b) { b.off = 60; n++; } } });
+    G.lastCause = 0;
+    for (const [o] of hit) { const C = G.countries[o]; if (!C.alive) continue; C.troops *= 0.97; if (C.isPlayer && n) logMsg('⚡ EMP-Treffer! Deine Gebäude im Gebiet sind 60 s außer Betrieb.', 'bad'); }
+    return;
+  }
+  // konventionell: Rakete, Streurakete, Bunkerbrecher
+  const blast = (cx, cy, r, allBunkers) => forDisk(cx, cy, r, i => {
+    addHit(i); if (!bldAt[i]) return; const b = G.buildings.get(bldAt[i]);
+    if (b && (allBunkers || !(b.type === 'bunker' && rand() < 0.7))) destroyBuilding(bldAt[i], M.owner);
+  });
+  if (kind === 'cluster') {
+    for (let k = 0; k < 6; k++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R, cx = ((Math.round(tx + Math.cos(a) * d) % W) + W) % W, cy = clamp(Math.round(ty + Math.sin(a) * d), 0, H - 1);
+      blast(cx, cy, 2, false); FX.add({ type: 'boom', x: cx, y: cy, r: 2.5, dur: 900 + k * 120, parts: mkParts(6) });
+    }
+  } else blast(tx, ty, R, kind === 'buster');
+  G.lastCause = 0;
+  const tl = kind === 'cluster' ? [0.92, 150] : kind === 'buster' ? [0.88, 300] : [0.96, 250];
+  for (const [o] of hit) { const C = G.countries[o]; if (!C.alive) continue; C.troops = Math.max(0, C.troops * tl[0] - tl[1]); C.pop *= 0.985; }
 }
 function missilesTick(dt) {
   for (const M of G.missiles) {
@@ -526,6 +581,97 @@ function radTick() {
     if (rad[i] > 0) { L[w++] = i; if (rand() < 0.25) markDirty(i); } else markDirtyNb(i);
   }
   L.length = w;
+}
+
+// ---------- Aktionen (Fähigkeiten) ----------
+function abilityUnlocked(C, k) { const A = ABILITIES[k]; return C.research.has(A.req); }
+function abilityReady(C, k) { return Math.max(0, (C.abCd[k] || 0) - G.time); }
+function bresenhamCells(a, b) {
+  const out = []; let x0 = a % W, y0 = (a / W) | 0; const x1 = x0 + wrapDX((b % W) - x0), y1 = (b / W) | 0;
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let err = dx + dy;
+  for (let g = 0; g < 2000; g++) {
+    out.push(y0 * W + ((x0 % W) + W) % W); if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+  return out;
+}
+function launchAir(C, target, troops) {
+  const ports = C.blds.filter(b => b.type === 'flughafen' && !(b.off > 0));
+  if (!C.bc.flughafen) return 'Du brauchst einen Flughafen!';
+  if (!ports.length) return 'Deine Flughäfen sind durch EMP lahmgelegt!';
+  if (!land[target]) return 'Ziel muss Land sein';
+  if (rad[target]) return 'Dieses Gebiet ist verstrahlt!';
+  const t = owner[target];
+  if (t === C.id) return 'Das ist dein eigenes Land';
+  if (isAllied(C.id, t)) return 'Das ist ein Verbündeter';
+  ports.sort((a, b) => cellDist(a.cell, target) - cellDist(b.cell, target));
+  const port = ports[0]; if (cellDist(port.cell, target) > AIR_RANGE) return `Zu weit weg – Reichweite ${AIR_RANGE} Felder vom Flughafen`;
+  troops = Math.min(troops, C.troops); if (troops < 10) return 'Zu wenig Truppen';
+  C.troops -= troops;
+  G.boats.push({ kind: 'air', owner: C.id, troops, path: bresenhamCells(port.cell, target), pos: 0, speed: 34, land: target, from: port.cell });
+  if (t > 0) { addRel(t, C.id, -15); const D = G.countries[t]; if (D.isPlayer) { logMsg(`Feindliche Flugzeuge von ${C.name} unterwegs zu dir!`, 'bad'); SFX.play('alarm'); } }
+  return null;
+}
+// führt eine Aktion aus; gibt Fehlertext oder null zurück
+function useAbility(C, k, target) {
+  const A = ABILITIES[k];
+  if (!abilityUnlocked(C, k)) return 'Forschung benötigt: ' + RESEARCH[A.req].name;
+  const rdy = abilityReady(C, k); if (rdy > 0) return `${A.name.replace('­', '')} ist erst in ${Math.ceil(rdy)} s wieder bereit`;
+  if (C.money < A.cost) return `Zu wenig Geld (${fmt(A.cost)} benötigt)`;
+  let T = null;
+  if (A.target && k !== 'luft') {
+    const t = target >= 0 ? owner[target] : 0;
+    if (t <= 0) return 'Wähle ein fremdes Land als Ziel';
+    if (t === C.id) return 'Das ist dein eigenes Land';
+    if (isAllied(C.id, t)) return 'Das ist ein Verbündeter';
+    T = G.countries[t];
+  }
+  const say = (txt, cls) => { if (C.isPlayer) logMsg(txt, cls || 'good'); };
+  if (k === 'anleihe') { const v = C.income * 90; C.money += v; say(`Kriegsanleihe: +${fmt(v)} Geld!`); if (C.isPlayer) SFX.play('coin'); }
+  else if (k === 'mobil') { if (C.troops >= C.maxTroops * 0.98) return 'Deine Armee ist schon voll'; C.troops = C.maxTroops; C.pop *= 0.88; say('Mobilmachung! Deine Armee ist wieder voll.'); }
+  else if (k === 'luft') { return 'luft'; }
+  else if (k === 'sabotage') {
+    let best = null, bd = 1e9;
+    for (const b of T.blds) { const d = cellDist(b.cell, target); if (d < bd) { bd = d; best = b; } }
+    if (!best || bd > 12) return 'Kein feindliches Gebäude in der Nähe des Ziels (max. 12 Felder)';
+    const nm = BUILDINGS[best.type].name; FX.add({ type: 'boom', x: best.x, y: best.y, r: 2, dur: 900, parts: mkParts(8) });
+    destroyBuilding(best.id, C.id);
+    if (rand() < 0.3) { addRel(T.id, C.id, -35); say(`Sabotage: ${nm} von ${T.name} zerstört – aber deine Agenten wurden entdeckt!`, 'warn'); if (T.isPlayer) logMsg(`Agenten von ${C.name} haben dein Gebäude „${nm}“ sabotiert!`, 'bad'); }
+    else { say(`Sabotage erfolgreich: ${nm} von ${T.name} zerstört!`); if (T.isPlayer) logMsg(`Sabotage! Dein Gebäude „${nm}“ wurde zerstört.`, 'bad'); }
+  }
+  else if (k === 'propaganda') {
+    if (borderLen(C.id, T.id) <= 0) return 'Propaganda wirkt nur bei direkten Nachbarn';
+    const maxN = Math.min(120, 25 + Math.round(T.cells * 0.04));
+    const cand = new Set(); for (const c of T.list) if (adjOwned(c, C.id) && !rad[c]) cand.add(c);
+    let n = 0; const tx = target % W, ty = (target / W) | 0;
+    while (n < maxN && cand.size && T.alive) {
+      let best = -1, bd = 1e9;
+      for (const c of cand) { const dx = wrapDX((c % W) - tx), dy = ((c / W) | 0) - ty, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
+      cand.delete(best); if (owner[best] !== T.id) continue;
+      setOwner(best, C.id); flashCell(best); n++;
+      const y = (best / W) | 0; for (const nb of [XL(best), XR(best), y > 0 ? best - W : -1, y < H - 1 ? best + W : -1]) if (nb >= 0 && land[nb] && owner[nb] === T.id && !rad[nb]) cand.add(nb);
+    }
+    if (!n) return 'Keine Grenzgebiete gefunden';
+    T.troops *= 0.95; addRel(T.id, C.id, -25);
+    say(`Propaganda: ${n} Felder von ${T.name} sind zu dir übergelaufen!`);
+    if (T.isPlayer) logMsg(`Propaganda von ${C.name}: ${n} deiner Grenzfelder sind übergelaufen!`, 'bad');
+  }
+  else if (k === 'cyber') {
+    const m = T.money * 0.3, r = T.rp * 0.3; T.money -= m; T.rp -= r; C.money += m * 0.5; C.rp += r * 0.5; addRel(T.id, C.id, -20);
+    say(`Cyberangriff auf ${T.name}: +${fmt(m * 0.5)} Geld, +${fmt(r * 0.5)} Forschungspunkte gestohlen!`);
+    if (T.isPlayer) logMsg(`Cyberangriff von ${C.name}! Du hast ${fmt(m)} Geld und ${fmt(r)} Forschungspunkte verloren.`, 'bad');
+  }
+  else if (k === 'putsch') {
+    if (T.cells > landCells * 0.025) return 'Zu groß für einen Putsch (max. 2,5% der Welt)';
+    if (T.cells > C.cells * 0.5) return 'Das Land muss höchstens halb so groß sein wie deins';
+    if (T.troops >= C.troops) return 'Das Land hat mehr Truppen als du';
+    const cells = [...T.list]; C.troops += T.troops * 0.5; T.troops = 0;
+    G.lastCause = C.id; for (const c of cells) { setOwner(c, C.id); if (rand() < 0.15) flashCell(c); } G.lastCause = 0;
+    for (const O of G.countries) if (O && O.alive && O.id !== C.id) addRel(O.id, C.id, -5);
+    say(`PUTSCH! ${T.name} gehört jetzt dir – mit allen Gebäuden!`); if (C.isPlayer) SFX.play('win');
+  }
+  C.money -= A.cost; C.abCd[k] = G.time + A.cd;
+  return null;
 }
 
 // ---------- Diplomatie ----------
@@ -601,10 +747,13 @@ function tick() {
   for (const at of G.attacks) if (at.alive) attackTick(at);
   if (G.attacks.some(a => !a.alive)) G.attacks = G.attacks.filter(a => a.alive);
   boatsTick(TICK); missilesTick(TICK); trainsTick(TICK);
-  for (const b of G.buildings.values()) if (b.cd > 0) b.cd -= TICK;
+  for (const b of G.buildings.values()) { if (b.cd > 0) b.cd -= TICK; if (b.off > 0) b.off -= TICK; }
+  for (const C of G.countries) if (C && C.orbCd > 0) C.orbCd -= TICK;
   if (G.tickN % 5 === 0) radTick();
   if (sec) {
     G.bfsBudget = 3;
+    for (const C of G.countries) if (C) C.offN = 0;
+    for (const b of G.buildings.values()) if (b.off > 0) G.countries[b.owner].offN++;
     scanBorders();
     spawnTrade();
     if (G.tickN % 30 === 0) spawnTrains();

@@ -16,6 +16,7 @@ function botThink(C) {
     placeBuilding(C, t, cell); C.wantB = null;
   }
   botWeapons(C);
+  botAbilities(C);
   botMilitary(C);
   C.nextDiplo -= G.dc.think;
   if (C.nextDiplo <= 0) { C.nextDiplo = rf(12, 30); botDiplomacy(C); }
@@ -25,7 +26,9 @@ function botChooseResearch(C) {
   const p = C.pers; let best = null, bs = -1e9;
   for (const k of av) {
     const R = RESEARCH[k]; let w = 1;
-    if (R.col === 0) w = 0.6 + p.eco; else if (R.col === 1) w = 0.6 + p.eco * 0.5 + p.def * 0.3; else if (R.col === 2) w = 0.5 + p.aggr * 0.7 + p.def * 0.3; else w = 0.4 + p.tech * 0.9 + p.aggr * 0.3;
+    if (R.col === 0) w = 0.6 + p.eco; else if (R.col === 1) w = 0.6 + p.eco * 0.5 + p.def * 0.3; else if (R.col === 2) w = 0.5 + p.aggr * 0.7 + p.def * 0.3;
+    else if (R.col === 3) w = 0.25 + p.tech * 0.4 + (1 - p.loyal) * 0.4; else if (R.col === 4) w = 0.4 + p.tech * 0.7 + p.def * 0.3; else w = 0.35 + p.tech * 0.9 + p.aggr * 0.3;
+    if (k === 'mF') w *= 0.3; // Bots nutzen keine Luftlandung
     const s = w * 300 / (R.cost + 60) + rand() * 0.3;
     if (s > bs) { bs = s; best = k; }
   }
@@ -46,6 +49,10 @@ function botChooseBuild(C) {
     silo: bUnlocked(C, 'silo') && b.silo < 1 + Math.floor(p.aggr * 2.5) ? 1.2 * (0.4 + p.aggr) * G.dc.nuke : 0,
     abwehr: bUnlocked(C, 'abwehr') && enemyNukes && b.abwehr < 1 + C.cells / 1400 ? 1.5 * (0.5 + p.def) : 0,
     bunker: bUnlocked(C, 'bunker') && enemyNukes && b.bunker < 1 + C.cells / 2500 ? 1.0 * (0.4 + p.def) : 0,
+    bank: b.bank < 2 + p.eco * 3 ? 0.9 * (0.3 + p.eco) : 0.1,
+    uni: b.uni < 1 + C.cells / 1500 + p.tech * 2 ? 1.0 * (0.3 + p.tech) : 0.05,
+    akw: C.money > bCost(C, 'akw') * 1.2 ? 1.3 * (0.4 + p.eco) : 0,
+    laser: enemyNukes && b.laser < 1 + C.cells / 2500 ? 1.2 * (0.5 + p.def) : 0,
   };
   let tot = 0; const arr = [];
   for (const k in opts) { if (!bUnlocked(C, k)) continue; const s = opts[k] / (1 + b[k] * 0.12); if (s > 0) { arr.push([k, s]); tot += s; } }
@@ -63,12 +70,20 @@ function botFindCell(C, type) {
   return -1;
 }
 function botWeapons(C) {
-  if (G.time < C.nextNuke || !C.bc.silo || G.time < 420) return;
+  if (G.time < C.nextNuke || (!C.bc.silo && !weaponUnlocked(C, 'orbital')) || G.time < 420) return;
   const p = C.pers; const d = G.dc;
   let type = null;
-  for (const t of ['hbomb', 'atom', 'rakete']) if (weaponUnlocked(C, t) && C.money > WEAPONS[t].cost * (t === 'rakete' ? 1.5 : 1.15)) { type = t; break; }
+  const order = ['anti', 'hbomb', 'orbital', 'neutron', 'atom', 'emp', 'bbrecher', 'streu', 'rakete'];
+  for (const t of order) {
+    const Wp = WEAPONS[t]; if (!weaponUnlocked(C, t) || C.money < Wp.cost * (Wp.nuke || t === 'neutron' ? 1.15 : 1.5)) continue;
+    if (Wp.noSilo ? C.orbCd > 0 : false) continue;
+    if (t !== 'rakete' && rand() < 0.35) continue; // Abwechslung
+    type = t; break;
+  }
   if (!type) return;
-  if (WEAPONS[type].nuke && rand() > 0.35 * p.aggr * d.nuke + 0.05) { C.nextNuke = G.time + rf(20, 60); return; }
+  const big = WEAPONS[type].nuke || type === 'neutron';
+  if (big && rand() > 0.35 * p.aggr * d.nuke + 0.05) { C.nextNuke = G.time + rf(20, 60); return; }
+  if (!WEAPONS[type].noSilo && !C.bc.silo) return;
   // Ziel: Angreifer, starke Nachbarn, Spieler
   let best = null, bs = -1e9;
   for (const O of G.countries) {
@@ -84,12 +99,40 @@ function botWeapons(C) {
   }
   if (!best) return;
   let target = -1;
-  const prefs = WEAPONS[type].nuke ? ['stadt', 'silo', 'fabrik', 'basis', 'labor'] : ['silo', 'abwehr', 'basis', 'fabrik'];
+  const prefs = WEAPONS[type].nuke || type === 'neutron' || type === 'orbital' ? ['stadt', 'silo', 'fabrik', 'akw', 'basis', 'labor'] : type === 'emp' ? ['silo', 'akw', 'fabrik', 'stadt'] : ['silo', 'laser', 'abwehr', 'akw', 'basis', 'fabrik'];
   for (const pt of prefs) { const bl = best.blds.filter(b => b.type === pt); if (bl.length) { target = pick(bl).cell; break; } }
   if (target < 0 && best.list.length) target = best.list[(rand() * best.list.length) | 0];
   if (target < 0) return;
   const err = launchMissile(C, type, target);
   C.nextNuke = G.time + (err ? rf(10, 30) : rf(35, 100) / (0.5 + p.aggr) / d.nuke);
+}
+function botAbilities(C) {
+  if (G.time < C.nextAb) return;
+  C.nextAb = G.time + rf(15, 40);
+  const p = C.pers, ok = k => abilityUnlocked(C, k) && !abilityReady(C, k) && C.money >= ABILITIES[k].cost;
+  if (ok('anleihe') && C.income > 30) { useAbility(C, 'anleihe', -1); return; }
+  const underAttack = G.attacks.some(a => a.alive && a.t === C.id);
+  if (ok('mobil') && (underAttack || p.aggr > 0.7) && C.troops < C.maxTroops * 0.5 && C.pop > C.maxPop * 0.7) { useAbility(C, 'mobil', -1); return; }
+  if (G.time < 300) return;
+  // Feind wählen: Angreifer oder Nachbar mit schlechter Beziehung
+  let T = null, bs = -1e9;
+  for (let j = 1; j < G.countries.length; j++) {
+    const O = G.countries[j]; if (!O || !O.alive || j === C.id || C.allies.has(j) || spares(C, j)) continue;
+    let s = -C.rel[j] * 0.05 + (borderLen(C.id, j) > 0 ? 1 : 0) + (C.lastAtkBy === j && G.time - C.lastAtkT < 120 ? 3 : 0) + rand();
+    if (O.isPlayer) s += G.dc.targetPlayer;
+    if (s > bs) { bs = s; T = O; }
+  }
+  if (!T || bs < 1) return;
+  if (ok('sabotage') && T.blds.length && C.money > 9000 && rand() < 0.5) {
+    const pr = ['silo', 'laser', 'abwehr', 'akw', 'basis', 'fabrik']; let tg = null;
+    for (const t of pr) { const bl = T.blds.filter(b => b.type === t); if (bl.length) { tg = pick(bl); break; } }
+    if (!tg) tg = pick(T.blds); useAbility(C, 'sabotage', tg.cell); return;
+  }
+  if (ok('cyber') && T.money > 15000 && rand() < 0.4) { useAbility(C, 'cyber', T.list[0]); return; }
+  if (ok('propaganda') && borderLen(C.id, T.id) > 0 && C.money > 20000 && rand() < 0.4) {
+    let c = -1; for (let t = 0; t < 30; t++) { const i = T.list[(rand() * T.list.length) | 0]; if (adjOwned(i, C.id)) { c = i; break; } }
+    if (c >= 0) useAbility(C, 'propaganda', c);
+  }
 }
 function botMilitary(C) {
   const p = C.pers, d = G.dc;
