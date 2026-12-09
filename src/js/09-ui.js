@@ -49,12 +49,12 @@ function showHelp() {
   <p><b>Start:</b> Wähle irgendwo auf der echten Weltkarte deinen Startpunkt. Dort entsteht dein Land.</p>
   <p><b>Erobern:</b> Tippe auf neutrales Land oder ein Nachbarland. Mit dem Regler wählst du, wie viel Prozent deiner Truppen losziehen. Je mehr Truppen du im Vergleich zum Gegner schickst, desto leichter und schneller nimmst du Gebiet ein – Stück für Stück. Die Richtung bestimmst du mit deinem Klick.</p>
   <p><b>Truppen</b> wachsen mit deinen Einwohnern. Mehr Einwohner bekommst du durch mehr Land, Dörfer und Städte. Kasernen und Militärbasen erhöhen das Truppenlimit.</p>
-  <p><b>Gebäude:</b> Wähle unten ein Gebäude und tippe auf dein Land. Gebäude gehen verloren, wenn das Gebiet erobert wird.</p>
+  <p><b>Gebäude:</b> Wähle unten ein Gebäude und tippe auf dein Land. Gebäude gehen verloren, wenn das Gebiet erobert wird. Im <b>Index</b> (Knopf unten oder Taste I) steht genau, was jedes Gebäude und jede Waffe macht.</p>
   <p><b>Übers Meer:</b> Ohne Hafen kommst du nicht über Ozeane. Mit Hafen fahren Truppenschiffe automatisch los, wenn kein Landweg existiert – oder nutze „Seeangriff“. Häfen bringen außerdem Geld durch Handelsschiffe.</p>
   <p><b>Forschung:</b> Labore erzeugen Forschungspunkte. Über Raketentechnik, Lenkraketen und Urananreicherung kommst du irgendwann zur Atombombe und Wasserstoffbombe. Atomschläge verstrahlen das Land eine Weile.</p>
   <p><b>Schutz:</b> Raketenabwehr fängt Raketen ab, Atombunker schützen das Gebiet in ihrem Umkreis.</p>
   <p><b>Diplomatie:</b> Schließe Bündnisse mit Bots – aber Vorsicht, sie können sie brechen (und du auch).</p>
-  <p><b>Steuerung:</b> Ziehen = Karte bewegen, Mausrad/Zwei Finger = Zoomen, Rechtsklick/Lange drücken = Länder-Info, Leertaste = Pause, Esc = Abbrechen, Q/E = Truppen-Regler.</p>
+  <p><b>Steuerung:</b> Ziehen = Karte bewegen, Mausrad/Zwei Finger = Zoomen, Rechtsklick/Lange drücken = Länder-Info, Leertaste = Pause, Esc = Abbrechen, Q/E = Truppen-Regler, I = Index.</p>
   <p>Das Spiel speichert automatisch im Browser.</p></div>`);
 }
 
@@ -275,6 +275,49 @@ function setSpeed(s) { G.speed = s; $$('.spd').forEach(x => x.classList.toggle('
 $('#btnSound').onclick = () => { SFX.on = !SFX.on; $('#btnSound').classList.toggle('active', !SFX.on); $('#btnSound').textContent = SFX.on ? 'Ton' : 'Stumm'; };
 $('#btnMenu').onclick = () => showPauseMenu();
 $('#leaderHead').onclick = () => $('#leader').classList.toggle('collapsed');
+
+// ---------- Index (Gebäude-Lexikon) ----------
+$('#btnIndex').onclick = () => { SFX.play('click'); showIndex(UI.indexTab || 'build'); };
+function showIndex(tab) {
+  const me = P(); UI.modalKind = 'index'; UI.indexTab = tab;
+  let h = `<h2>Index</h2><div class="idxHead"><button class="btn${tab === 'build' ? ' active' : ''}" data-it="build">Gebäude</button><button class="btn${tab === 'weapons' ? ' active' : ''}" data-it="weapons">Waffen</button>
+    <span style="color:#9fb0cc">Was macht was? Tippe auf „Bauen“, um direkt loszulegen.</span></div><div class="idxGrid">`;
+  if (tab === 'build') {
+    for (const k of BUILD_ORDER) {
+      const B = BUILDINGS[k], I = BUILD_INFO[k], un = bUnlocked(me, k), cost = bCost(me, k);
+      h += `<div class="idx${un ? '' : ' locked'}"><div class="top"><div class="ic"><img src="${SPR_URL[k]}" alt=""></div>
+        <div><div class="nm">${B.name}</div><div class="cat">${I.cat}</div></div></div>
+        <div class="meta"><span>Kosten: <b>${fmt(cost)}</b></span><span>Gebaut: <b>${me.bc[k]}</b></span>
+        ${B.req ? `<span class="${un ? 'ok' : 'lock'}">${un ? '✔' : '🔒'} ${RESEARCH[B.req].name}</span>` : ''}${B.coast ? '<span>Nur an der Küste</span>' : ''}</div>
+        <ul>${I.fx.map(t => `<li>${t}</li>`).join('')}</ul><div class="tip">${I.tip}</div>
+        ${un ? `<button class="btn small green" data-bld="${k}">Bauen</button>` : `<button class="btn small" data-res="1">Zur Forschung</button>`}</div>`;
+    }
+    h += `</div><div class="idxRules"><b>Regeln:</b> Gebäude nur auf deinem eigenen Land, mit mind. 2 Feldern Abstand zueinander.
+      Jedes weitere Gebäude derselben Art kostet <b>13% mehr</b>. Wird das Gebiet erobert oder atomar getroffen, ist das Gebäude <b>zerstört</b>.
+      Ab Zoomstufe ~3 siehst du die Gebäude als Symbole auf der Karte.</div>`;
+  } else {
+    for (const k in WEAPONS) {
+      const Wp = WEAPONS[k], un = weaponUnlocked(me, k);
+      const r = k === 'rakete' ? `${me.mods.rocketR} Felder` : `${Wp.r} Felder`;
+      const fx = k === 'rakete'
+        ? ['Zerstört Gebäude im Einschlagsradius', 'Tötet ca. 4% der Truppen des getroffenen Landes', 'Ideal gegen Silos, Abwehr und Militärbasen']
+        : ['Macht das Land im Radius neutral', `Verstrahlt das Gebiet ca. ${Math.round(Wp.radT / 60 * 10) / 10} Min. lang – niemand kann es betreten`, 'Vernichtet Gebäude, viele Truppen und Einwohner', 'Alle anderen Länder mögen dich danach weniger'];
+      h += `<div class="idx${un ? '' : ' locked'}"><div class="top"><div class="ic"><img src="${SPR_URL[Wp.icon]}" alt=""></div>
+        <div><div class="nm">${Wp.name}</div><div class="cat">Waffe · braucht Raketensilo</div></div></div>
+        <div class="meta"><span>Kosten: <b>${fmt(Wp.cost)}</b></span><span>Radius: <b>${r}</b></span><span>Nachladen: <b>${Wp.cd} s</b></span>
+        <span class="${un ? 'ok' : 'lock'}">${un ? '✔' : '🔒'} ${RESEARCH[Wp.req].name}</span></div>
+        <ul>${fx.map(t => `<li>${t}</li>`).join('')}</ul><div class="tip">Abfangchance durch gegnerische Raketenabwehr: ${Math.round(Wp.icpt * 100)}%.</div></div>`;
+    }
+    h += `</div><div class="idxRules"><b>Weg zu den Atomwaffen:</b> Raketentechnik → Lenkraketen → Urananreicherung → Kernspaltung (Atombombe) → Kernfusion (Wasserstoffbombe).
+      <b>Schutz:</b> Raketenabwehr (Radar) und Atombunker (Kernspaltung).</div>`;
+  }
+  const m = openModal(h);
+  m.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { SFX.play('click'); showIndex(b.dataset.it); });
+  m.querySelectorAll('[data-bld]').forEach(b => b.onclick = () => {
+    closeModal(); UI.tab = 'build'; UI.renderTab(); setMode({ kind: 'build', type: b.dataset.bld }); SFX.play('click');
+  });
+  m.querySelectorAll('[data-res]').forEach(b => b.onclick = () => { SFX.play('click'); showResearch(); });
+}
 
 // ---------- Forschung ----------
 $('#btnResearch').onclick = () => { SFX.play('click'); showResearch(); };
@@ -533,6 +576,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'e') { UI.slider = clamp(UI.slider + 5, 5, 100); $('#troopSlider').value = UI.slider; $('#sliderVal').textContent = UI.slider + '%'; }
   else if (e.key === '+' || e.key === '=') zoomAt(cw / 2, ch / 2, 1.25);
   else if (e.key === '-') zoomAt(cw / 2, ch / 2, 0.8);
+  else if (e.key === 'i') { if ($('#modalBg').classList.contains('hidden')) showIndex(UI.indexTab || 'build'); else if (UI.modalKind === 'index') closeModal(); }
   else if (e.key === 'h') { const me = P(); centerOn(me.lx, me.ly, Math.max(cam.z, 4)); }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });

@@ -37,6 +37,30 @@ const BUILDINGS = {
   bunker: { name: 'Atombunker', cost: 6000, desc: 'Schützt Gebiet, Einwohner und Gebäude im Umkreis vor Atomschlägen.', req: 'r5' },
 };
 const BUILD_ORDER = ['dorf', 'stadt', 'fabrik', 'kaserne', 'basis', 'labor', 'hafen', 'silo', 'abwehr', 'bunker'];
+const BASE_RADIUS_TXT = 18, SAM_RANGE_TXT = 42, BUNKER_RADIUS_TXT = 14;
+// Ausführliche Infos für den Index (Gebäude-Lexikon)
+const BUILD_INFO = {
+  dorf: { cat: 'Bevölkerung', fx: ['+3.000 maximale Einwohner', 'Mehr Einwohner = mehr Truppen-Limit, Rekrutierung und Steuern', 'Bahnhof für Züge (mit Eisenbahn-Forschung)'],
+    tip: 'Die günstigste Art zu wachsen. Perfekt am Anfang, wenn deine Einwohner am Limit sind.' },
+  stadt: { cat: 'Bevölkerung', fx: ['+12.000 maximale Einwohner', '+8 Geld pro Sekunde', 'Bahnhof für Züge (mit Eisenbahn-Forschung)'],
+    tip: 'Teurer als ein Dorf, bringt aber 4× so viele Einwohner und zusätzlich Geld. „Urbanisierung“ macht Städte 25% günstiger.' },
+  fabrik: { cat: 'Wirtschaft', fx: ['+18 Geld pro Sekunde', 'Bahnhof für Züge (mit Eisenbahn-Forschung)'],
+    tip: 'Die wichtigste Geldquelle. Alle Wirtschafts-Forschungen verstärken das Einkommen zusätzlich.' },
+  kaserne: { cat: 'Militär', fx: ['+60 Truppen pro Sekunde Rekrutierung', '+1.500 maximale Truppen'],
+    tip: 'Füllt deine Armee nach einem Angriff schneller wieder auf.' },
+  basis: { cat: 'Militär', fx: ['+5.000 maximale Truppen', `+50% Verteidigung im Umkreis von ${BASE_RADIUS_TXT} Feldern`, 'Angreifer verlieren dort deutlich mehr Truppen'],
+    tip: 'Baue sie an gefährdete Grenzen zu starken Nachbarn.' },
+  labor: { cat: 'Forschung', fx: ['+1 Forschungspunkt pro Sekunde'],
+    tip: 'Ohne Labore forschst du kaum (nur +0,1/s). Forschung schaltet Boni, Raketen und Atomwaffen frei.' },
+  hafen: { cat: 'Seefahrt', fx: ['Ermöglicht Seeangriffe über Ozeane (Truppenschiffe)', 'Handelsschiffe fahren zu fremden Häfen und bringen beiden Seiten Geld', 'Bahnhof für Züge (mit Eisenbahn-Forschung)'],
+    tip: 'Nur direkt an der Meeresküste baubar. Ohne Hafen kommst du nicht auf andere Kontinente!' },
+  silo: { cat: 'Waffen', fx: ['Startet Raketen, Atombomben und Wasserstoffbomben', 'Nach jedem Start lädt das Silo nach (Rakete 8 s, Atombombe 25 s, H-Bombe 40 s)', 'Mehrere Silos = mehrere Starts gleichzeitig'],
+    tip: 'Die Waffe startet automatisch aus dem nächsten bereiten Silo. Die Waffen selbst kosten extra Geld.' },
+  abwehr: { cat: 'Schutz', fx: [`Fängt feindliche Raketen im Umkreis von ${SAM_RANGE_TXT} Feldern ab`, 'Trefferchance: Rakete 55%, Atombombe 40%, Wasserstoffbombe 28%', '+20% Trefferchance mit „Raketenschild“', 'Lädt 6 s nach, schützt auch deine Verbündeten'],
+    tip: 'Mehrere Abwehrstellungen in Reichweite schießen nacheinander – so wird fast jede Rakete abgefangen.' },
+  bunker: { cat: 'Schutz', fx: [`Schützt den Umkreis von ${BUNKER_RADIUS_TXT} Feldern vor Atomschlägen`, 'Land geht dort nur zu 20% verloren statt ganz', 'Truppen- und Einwohnerverluste werden halbiert', 'Übersteht normale Raketen meistens (70%)'],
+    tip: 'Baue Bunker bei deinen wichtigsten Städten, Fabriken und Silos.' },
+};
 const BASE_RADIUS = 18, SAM_RANGE = 42, BUNKER_RADIUS = 14;
 
 const RESEARCH_COLS = ['Wirtschaft', 'Bevölkerung', 'Militär', 'Waffen'];
