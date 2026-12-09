@@ -10,7 +10,7 @@ Einfach `index.html` im Browser öffnen (PC oder Tablet) und loslegen. Funktioni
 - **20–90 Bot-Länder** (Standard 50), jeder gegen jeden – mit Persönlichkeiten (aggressiv, wirtschaftlich, defensiv, Forscher, Seefahrer …).
 - **Erobern Stück für Stück:** Je mehr Truppen du im Verhältnis zum Gegner schickst, desto leichter und schneller rückt die Front vor.
 - **Eine Währung:** Geld.
-- **Gebäude:** Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor, Hafen, Raketensilo, Raketenabwehr, Atombunker.
+- **Gebäude:** Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor, Hafen, Raketensilo, Raketenabwehr, Atombunker. Eroberst du Gebiet, gehören dir die Gebäude darauf. Ab dem 10. Gebäude einer Art wirkt jedes weitere etwas schwächer.
 - **Truppenlimit** hängt von deinen Einwohnern ab.
 - **Forschungsbaum** (Wirtschaft, Bevölkerung, Militär, Waffen): Rakete → … → Atombombe → Wasserstoffbombe.
   Atomschläge verstrahlen das Land eine Weile.

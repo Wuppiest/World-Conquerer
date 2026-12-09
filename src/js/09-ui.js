@@ -49,7 +49,7 @@ function showHelp() {
   <p><b>Start:</b> Wähle irgendwo auf der echten Weltkarte deinen Startpunkt. Dort entsteht dein Land.</p>
   <p><b>Erobern:</b> Tippe auf neutrales Land oder ein Nachbarland. Mit dem Regler wählst du, wie viel Prozent deiner Truppen losziehen. Je mehr Truppen du im Vergleich zum Gegner schickst, desto leichter und schneller nimmst du Gebiet ein – Stück für Stück. Die Richtung bestimmst du mit deinem Klick.</p>
   <p><b>Truppen</b> wachsen mit deinen Einwohnern. Mehr Einwohner bekommst du durch mehr Land, Dörfer und Städte. Kasernen und Militärbasen erhöhen das Truppenlimit.</p>
-  <p><b>Gebäude:</b> Wähle unten ein Gebäude und tippe auf dein Land. Gebäude gehen verloren, wenn das Gebiet erobert wird. Im <b>Index</b> (Knopf unten oder Taste I) steht genau, was jedes Gebäude und jede Waffe macht.</p>
+  <p><b>Gebäude:</b> Wähle unten ein Gebäude und tippe auf dein Land. Eroberst du Gebiet, gehören dir die Gebäude darauf – verlierst du Gebiet, gehen deine Gebäude an den Eroberer. Im <b>Index</b> (Knopf unten oder Taste I) steht genau, was jedes Gebäude und jede Waffe macht.</p>
   <p><b>Übers Meer:</b> Ohne Hafen kommst du nicht über Ozeane. Mit Hafen fahren Truppenschiffe automatisch los, wenn kein Landweg existiert – oder nutze „Seeangriff“. Häfen bringen außerdem Geld durch Handelsschiffe.</p>
   <p><b>Forschung:</b> Labore erzeugen Forschungspunkte. Über Raketentechnik, Lenkraketen und Urananreicherung kommst du irgendwann zur Atombombe und Wasserstoffbombe. Atomschläge verstrahlen das Land eine Weile.</p>
   <p><b>Schutz:</b> Raketenabwehr fängt Raketen ab, Atombunker schützen das Gebiet in ihrem Umkreis.</p>
@@ -326,7 +326,8 @@ function showIndex(tab) {
         ${un ? `<button class="btn small green" data-bld="${k}">Bauen</button>` : `<button class="btn small" data-res="1">Zur Forschung</button>`}</div>`;
     }
     h += `</div><div class="idxRules"><b>Regeln:</b> Gebäude nur auf deinem eigenen Land, mit mind. 2 Feldern Abstand zueinander.
-      Jedes weitere Gebäude derselben Art kostet <b>13% mehr</b>. Wird das Gebiet erobert oder atomar getroffen, ist das Gebäude <b>zerstört</b>.
+      Jedes weitere Gebäude derselben Art kostet <b>13% mehr</b>. Wird das Gebiet erobert, <b>gehört das Gebäude dem Eroberer</b>. Atomar getroffene Gebäude werden <b>zerstört</b>.
+      Ab dem <b>10. Gebäude</b> einer Art (Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor) wirkt jedes weitere etwas schwächer.
       Ab Zoomstufe ~3 siehst du die Gebäude als Symbole auf der Karte.</div>`;
   } else {
     for (const k in WEAPONS) {

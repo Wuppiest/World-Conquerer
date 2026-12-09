@@ -60,7 +60,7 @@ function setOwner(i, o) {
   }
   owner[i] = o;
   if (o > 0) { const C = G.countries[o]; cellPos[i] = C.list.length; C.list.push(i); C.cells++; }
-  if (bldAt[i]) destroyBuilding(bldAt[i], o);
+  if (bldAt[i]) { if (o > 0) captureBuilding(bldAt[i], o); else destroyBuilding(bldAt[i], o); }
   markDirtyNb(i);
   if (old > 0 && G.countries[old].cells <= 0 && G.countries[old].alive) eliminate(old, o > 0 ? o : G.lastCause);
 }
@@ -135,6 +135,18 @@ function placeBuilding(C, type, i, free) {
   G.buildings.set(b.id, b); bldAt[i] = b.id; C.bc[type]++; C.blds.push(b);
   return b;
 }
+// Eroberung: das Gebäude wechselt den Besitzer und bleibt stehen
+function captureBuilding(id, o) {
+  const b = G.buildings.get(id); if (!b || b.owner === o) return;
+  const C = G.countries[b.owner], N = G.countries[o];
+  C.bc[b.type]--; const k = C.blds.indexOf(b); if (k >= 0) C.blds.splice(k, 1);
+  b.owner = o; b.cd = Math.max(b.cd, 10); N.bc[b.type]++; N.blds.push(b);
+  if (G.state === 'play') {
+    const nm = BUILDINGS[b.type].name;
+    if (N.isPlayer) { if (b.type !== 'dorf') logMsg(`Erobert: ${nm} von ${C.name} gehört jetzt dir!`, 'good'); FX.add({ type: 'text', x: b.x, y: b.y, txt: nm + '!', col: '#7dff7a', dur: 1600 }); }
+    else if (C.isPlayer && b.type !== 'dorf') logMsg(`Dein Gebäude „${nm}“ wurde von ${N.name} erobert!`, 'bad');
+  }
+}
 function destroyBuilding(id, by) {
   const b = G.buildings.get(id); if (!b) return;
   G.buildings.delete(id); bldAt[b.cell] = 0;
@@ -144,8 +156,12 @@ function destroyBuilding(id, by) {
 }
 
 // ---------- Wirtschaft ----------
+// Ab dem 10. Gebäude einer Art wirkt jedes weitere schwächer (bremst Riesenreiche)
+const BLD_SOFT = 10;
+const effN = n => n <= BLD_SOFT ? n : BLD_SOFT + Math.pow(n - BLD_SOFT, 0.7);
 function econ(C, dt) {
-  const m = C.mods, b = C.bc;
+  const m = C.mods, bc = C.bc;
+  const b = { dorf: effN(bc.dorf), stadt: effN(bc.stadt), fabrik: effN(bc.fabrik), kaserne: effN(bc.kaserne), basis: effN(bc.basis), labor: effN(bc.labor) };
   const cp = Math.pow(C.cells, 0.85);
   C.maxPop = (1500 + cp * 55 + b.dorf * 3000 + b.stadt * 12000) * m.pop;
   if (C.pop < C.maxPop) C.pop = Math.min(C.maxPop, C.pop + ((C.maxPop - C.pop) * 0.025 + 6) * dt * m.popGrowth);
