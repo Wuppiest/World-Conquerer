@@ -633,5 +633,7 @@ function checkEnd() {
   if (G.over) return;
   const me = P(); if (!me || !me.alive) return;
   const rivals = G.countries.filter(c => c && c.alive && c.id !== G.player && !me.allies.has(c.id));
-  if (!rivals.length && !G.won) { G.won = true; showVictory(); }
+  // Sieg: alle Gegner besiegt ODER mindestens 99,5 % der Welt (wie oben angezeigt) gehören dir
+  const pct = Math.round(me.cells / landCells * 1000) / 10;
+  if ((!rivals.length || pct >= WIN_PCT) && !G.won) { G.won = true; showVictory(); }
 }

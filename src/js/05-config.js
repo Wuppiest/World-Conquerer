@@ -40,6 +40,7 @@ const BUILDINGS = {
   abwehr: { name: 'Raketenabwehr', cost: 4000, desc: 'Fängt feindliche Raketen im Umkreis ab (auch für Verbündete).', req: 'r2' },
   bunker: { name: 'Atombunker', cost: 6000, desc: 'Schützt Gebiet, Einwohner und Gebäude im Umkreis vor Atomschlägen.', req: 'r5' },
 };
+const WIN_PCT = 99.5; // ab diesem Weltanteil hat man gewonnen
 const BUILD_ORDER = ['dorf', 'stadt', 'fabrik', 'kaserne', 'basis', 'labor', 'hafen', 'silo', 'abwehr', 'bunker'];
 const BASE_RADIUS_TXT = 18, SAM_RANGE_TXT = 42, BUNKER_RADIUS_TXT = 14;
 // Ausführliche Infos für den Index (Gebäude-Lexikon)

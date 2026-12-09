@@ -7,6 +7,7 @@ Einfach `index.html` im Browser öffnen (PC oder Tablet) und loslegen. Funktioni
 - **Echte Weltkarte** (Natural-Earth-Geodaten, 1200×464 Pixel) mit echten Regionen (z. B. „Deutschland“, „Brasilien“).
 - Niemand besitzt am Anfang Land. Du gibst deinem Land einen Namen, wählst eine Farbe, gestaltest eine
   **simple** oder **detaillierte Pixel-Flagge** und setzt deine Startflagge irgendwo auf der Welt.
+- **Ziel:** alle anderen Länder besiegen – oder mindestens **99,5 %** der Welt besitzen, dann hast du gewonnen.
 - **20–90 Bot-Länder** (Standard 50), jeder gegen jeden – mit Persönlichkeiten (aggressiv, wirtschaftlich, defensiv, Forscher, Seefahrer …).
 - **Erobern Stück für Stück:** Je mehr Truppen du im Verhältnis zum Gegner schickst, desto leichter und schneller rückt die Front vor.
 - **Eine Währung:** Geld.

@@ -45,7 +45,7 @@ $('#btnHelp').onclick = () => { SFX.init(); showHelp(); };
 
 function showHelp() {
   openModal(`<h2>Anleitung</h2><div class="helpText">
-  <p><b>Ziel:</b> Besiege alle anderen Länder der Welt. Das größte Land trägt die Krone.</p>
+  <p><b>Ziel:</b> Besiege alle anderen Länder der Welt – oder besitze mindestens <b>99,5%</b> der Welt. Das größte Land trägt die Krone.</p>
   <p><b>Start:</b> Wähle irgendwo auf der echten Weltkarte deinen Startpunkt. Dort entsteht dein Land.</p>
   <p><b>Erobern:</b> Tippe auf neutrales Land oder ein Nachbarland. Mit dem Regler wählst du, wie viel Prozent deiner Truppen losziehen. Je mehr Truppen du im Vergleich zum Gegner schickst, desto leichter und schneller nimmst du Gebiet ein – Stück für Stück. Die Richtung bestimmst du mit deinem Klick.</p>
   <p><b>Truppen</b> wachsen mit deinen Einwohnern. Mehr Einwohner bekommst du durch mehr Land, Dörfer und Städte. Kasernen und Militärbasen erhöhen das Truppenlimit.</p>
@@ -462,7 +462,7 @@ function endStats() {
 function showVictory() {
   SFX.play('win'); setSpeed(0); UI.modalKind = 'end';
   const m = openModal(`<div class="endBox">${iconImg('crown').replace('<img', '<img style="width:64px;height:64px"')}<h2>SIEG!</h2>
-    <p>${esc(P().name)} ${P().allies.size ? 'und seine Verbündeten beherrschen' : 'beherrscht'} die Welt!</p>${endStats()}
+    <p>${esc(P().name)} ${P().allies.size ? 'und seine Verbündeten beherrschen' : 'beherrscht'} die Welt!${P().cells / landCells * 100 >= 99 ? ` (${(P().cells / landCells * 100).toFixed(1)}% der Welt)` : ''}</p>${endStats()}
     <div class="row gap center"><button class="btn green" id="vGo">Weiterspielen</button><button class="btn" id="vMenu">Hauptmenü</button></div></div>`);
   $('#vGo').onclick = () => { closeModal(); setSpeed(1); };
   $('#vMenu').onclick = () => { clearSave(); closeModal(); toMenu(); };
