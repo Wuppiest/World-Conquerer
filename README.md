@@ -1,0 +1,47 @@
+# World Conquerer
+
+Ein pixeliges Welteroberungs-Strategiespiel für den Browser – **alles in einer einzigen `index.html`**.
+Einfach `index.html` im Browser öffnen (PC oder Tablet) und loslegen. Funktioniert auch offline.
+
+## Spielprinzip
+- **Echte Weltkarte** (Natural-Earth-Geodaten, 1200×464 Pixel) mit echten Regionen (z. B. „Deutschland“, „Brasilien“).
+- Niemand besitzt am Anfang Land. Du gibst deinem Land einen Namen, wählst eine Farbe, gestaltest eine
+  **simple** oder **detaillierte Pixel-Flagge** und setzt deine Startflagge irgendwo auf der Welt.
+- **20–90 Bot-Länder** (Standard 50), jeder gegen jeden – mit Persönlichkeiten (aggressiv, wirtschaftlich, defensiv, Forscher, Seefahrer …).
+- **Erobern Stück für Stück:** Je mehr Truppen du im Verhältnis zum Gegner schickst, desto leichter und schneller rückt die Front vor.
+- **Eine Währung:** Geld.
+- **Gebäude:** Dorf, Stadt, Fabrik, Kaserne, Militärbasis, Labor, Hafen, Raketensilo, Raketenabwehr, Atombunker.
+- **Truppenlimit** hängt von deinen Einwohnern ab.
+- **Forschungsbaum** (Wirtschaft, Bevölkerung, Militär, Waffen): Rakete → … → Atombombe → Wasserstoffbombe.
+  Atomschläge verstrahlen das Land eine Weile.
+- **Über Ozeane nur mit Hafen** (Truppenschiffe), außerdem Handelsschiffe und Züge (Eisenbahn-Forschung).
+- **Diplomatie:** Bündnisse schließen – und brechen.
+- **Krone** über dem größten Land.
+- **Schwierigkeit** (Leicht / Mittel / Schwer / Unmöglich) bestimmt Stärke der Bots und Spieldauer.
+- **Automatisches Speichern** im Browser (localStorage).
+- Retro-Soundeffekte, die komplett im Code erzeugt werden.
+
+## Steuerung
+| Aktion | Maus | Tablet |
+|---|---|---|
+| Angreifen / Expandieren | Linksklick | Tippen |
+| Karte bewegen | Ziehen / WASD | Wischen |
+| Zoomen | Mausrad / + − | Zwei Finger |
+| Länder-Info | Rechtsklick | Lange drücken |
+| Pause | Leertaste | Pause-Knopf |
+| Truppen-Regler | Q / E | Regler |
+
+## Entwicklung
+Der Quellcode liegt in `src/` und wird zu einer einzigen Datei gebaut:
+
+```bash
+node tools/build.js   # erzeugt index.html
+```
+
+- `src/template.html`, `src/style.css` – Grundgerüst und Pixel-Stil
+- `src/js/00-mapdata.js` – kompakte Weltkarte (generiert, ~55 KB)
+- `src/js/01-…11-*.js` – Spiel-Module (Welt, Simulation, KI, Rendering, UI, Speichern)
+- `tools/mapgen/` – Skripte, die die Karte aus dem npm-Paket `world-atlas` rastern
+  (`npm i world-atlas topojson-client playwright`, dann `node gen.js && node gen2.js`)
+
+Kartendaten: [Natural Earth](https://www.naturalearthdata.com/) (Public Domain) über `world-atlas`.

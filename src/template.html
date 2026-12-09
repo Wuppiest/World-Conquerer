@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>World Conquerer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ============ HAUPTMENÜ ============ -->
+<div id="scrMenu" class="screen">
+  <div class="menuBox panel">
+    <div class="logo"><canvas id="logoFlag" width="24" height="16"></canvas><h1>WORLD<br>CONQUERER</h1></div>
+    <p class="sub">Erobere die echte Welt – Pixel für Pixel.</p>
+    <div class="btnCol">
+      <button class="btn big green" id="btnNew">Neues Spiel</button>
+      <button class="btn big" id="btnContinue">Weiterspielen</button>
+    </div>
+    <h3>Schwierigkeit</h3>
+    <div id="diffSel" class="diffSel"></div>
+    <p id="diffDesc" class="hint"></p>
+    <h3>Anzahl Länder (Bots): <b id="botCountVal">50</b></h3>
+    <input type="range" id="botCount" min="20" max="90" step="5" value="50">
+    <div class="row gap">
+      <button class="btn small" id="btnSoundMenu">Sound: An</button>
+      <button class="btn small" id="btnHelp">Anleitung</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETUP: NAME ============ -->
+<div id="scrName" class="screen hidden">
+  <div class="setupBox panel">
+    <div class="step">Schritt 1 / 3</div>
+    <h2>Wie heißt dein Land?</h2>
+    <input type="text" id="inpName" maxlength="22" placeholder="z.B. Königreich Pixelien" autocomplete="off">
+    <h3>Landesfarbe</h3>
+    <div id="colorSel" class="swatches"></div>
+    <div class="row between">
+      <button class="btn" id="nameBack">Zurück</button>
+      <button class="btn green" id="nameNext">Weiter</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETUP: FLAGGENART ============ -->
+<div id="scrFlagType" class="screen hidden">
+  <div class="setupBox panel">
+    <div class="step">Schritt 2 / 3</div>
+    <h2>Welche Art von Flagge?</h2>
+    <div class="row gap center">
+      <div class="choice" id="chSimple"><canvas id="prevSimple" width="24" height="16"></canvas><b>Simpel</b><span>Farben, Muster &amp; ein Symbol – schnell fertig.</span></div>
+      <div class="choice" id="chDetail"><canvas id="prevDetail" width="24" height="16"></canvas><b>Detail</b><span>Pixel deine eigene Flagge im Editor!</span></div>
+    </div>
+    <div class="row between">
+      <button class="btn" id="ftBack">Zurück</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETUP: SIMPLE FLAG ============ -->
+<div id="scrFlagSimple" class="screen hidden">
+  <div class="setupBox panel wide">
+    <div class="step">Schritt 3 / 3 – Simple Flagge</div>
+    <div class="flagLayout">
+      <div class="flagPreviewCol"><canvas id="simplePreview" width="24" height="16" class="flagBig"></canvas><button class="btn small" id="simpleRandom">Zufall</button></div>
+      <div class="flagOpts">
+        <h3>Muster</h3><div id="sLayouts" class="optGrid"></div>
+        <h3>Farben</h3>
+        <div class="colorRows">
+          <div><span>Farbe 1</span><div id="sC1" class="swatches tiny"></div></div>
+          <div><span>Farbe 2</span><div id="sC2" class="swatches tiny"></div></div>
+          <div><span>Farbe 3</span><div id="sC3" class="swatches tiny"></div></div>
+        </div>
+        <h3>Symbol</h3><div id="sSymbols" class="optGrid"></div>
+        <div class="colorRows"><div><span>Symbolfarbe</span><div id="sC4" class="swatches tiny"></div></div></div>
+        <div class="row gap"><span>Position:</span><button class="btn small" id="sPosC">Mitte</button><button class="btn small" id="sPosK">Ecke</button></div>
+      </div>
+    </div>
+    <div class="row between">
+      <button class="btn" id="simpleBack">Zurück</button>
+      <button class="btn green" id="simpleNext">Land gründen!</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETUP: DETAIL FLAG ============ -->
+<div id="scrFlagDetail" class="screen hidden">
+  <div class="setupBox panel wide">
+    <div class="step">Schritt 3 / 3 – Pixel-Editor</div>
+    <div class="editorLayout">
+      <canvas id="pixEditor" width="384" height="256"></canvas>
+      <div class="editorSide">
+        <div class="tools">
+          <button class="btn small tool active" data-tool="pen">Stift</button>
+          <button class="btn small tool" data-tool="fill">Eimer</button>
+          <button class="btn small tool" data-tool="pick">Pipette</button>
+          <button class="btn small tool" data-tool="line">Linie</button>
+        </div>
+        <div id="dPalette" class="swatches palette"></div>
+        <div class="tools">
+          <button class="btn small" id="dUndo">Rückgängig</button>
+          <button class="btn small" id="dClear">Leeren</button>
+          <button class="btn small" id="dMirror">Spiegeln</button>
+          <button class="btn small" id="dTemplate">Vorlage</button>
+        </div>
+        <div class="row gap"><span>Vorschau:</span><canvas id="detailPreview" width="24" height="16" class="flagMid"></canvas></div>
+      </div>
+    </div>
+    <div class="row between">
+      <button class="btn" id="detailBack">Zurück</button>
+      <button class="btn green" id="detailNext">Land gründen!</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SPAWN-HINWEIS ============ -->
+<div id="spawnHint" class="hidden">
+  <div class="panel spawnPanel">
+    <b>Wähle deinen Startpunkt!</b>
+    <span>Tippe irgendwo auf der echten Weltkarte auf Land, um deine Flagge zu setzen.</span>
+    <span id="spawnRegion" class="regionName"></span>
+  </div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="topbar" class="panel">
+    <div class="tbCountry"><canvas id="hudFlag" width="24" height="16"></canvas><span id="hudName"></span></div>
+    <div class="stat" data-tip="Geld (pro Sekunde)"><img data-icon="coin"><b id="sMoney">0</b><small id="sIncome"></small></div>
+    <div class="stat" data-tip="Einwohner / Maximum"><img data-icon="people"><b id="sPop">0</b><small id="sPopMax"></small></div>
+    <div class="stat" data-tip="Truppen / Maximum"><img data-icon="sword"><b id="sTroops">0</b><small id="sTroopsMax"></small></div>
+    <div class="stat" data-tip="Forschungspunkte"><img data-icon="flask"><b id="sRP">0</b><small id="sRPrate"></small></div>
+    <div class="stat" data-tip="Anteil an der Welt"><img data-icon="globe"><b id="sArea">0%</b><small id="sRank"></small></div>
+    <div class="stat" data-tip="Spielzeit"><img data-icon="clock"><b id="sTime">0:00</b></div>
+  </div>
+  <div id="ctrl" class="panel">
+    <button class="btn tiny spd" data-spd="0">II</button>
+    <button class="btn tiny spd active" data-spd="1">1x</button>
+    <button class="btn tiny spd" data-spd="2">2x</button>
+    <button class="btn tiny spd" data-spd="4">4x</button>
+    <button class="btn tiny" id="btnSound">Ton</button>
+    <button class="btn tiny" id="btnMenu">Menü</button>
+  </div>
+  <div id="leader" class="panel"><div class="ph" id="leaderHead">Rangliste ▾</div><div id="leaderList"></div></div>
+  <div id="leftCol">
+    <div id="attackList"></div>
+    <div id="log"></div>
+  </div>
+  <div id="modeChip" class="hidden"></div>
+  <div id="bottom" class="panel">
+    <div id="sliderWrap">
+      <label>Truppen senden: <b id="sliderVal">40%</b> <small id="sliderAbs"></small></label>
+      <input type="range" id="troopSlider" min="5" max="100" step="5" value="40">
+    </div>
+    <div id="tabs">
+      <button class="btn tab active" data-tab="build">Bauen</button>
+      <button class="btn tab" data-tab="weapons">Waffen</button>
+      <button class="btn tab" id="btnResearch">Forschung</button>
+      <button class="btn tab" id="btnDiplo">Diplomatie</button>
+      <button class="btn tab" id="btnNaval">Seeangriff</button>
+    </div>
+    <div id="tabBody"></div>
+  </div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="toasts"></div>
+</div>
+
+<!-- ============ MODAL ============ -->
+<div id="modalBg" class="hidden"><div id="modal" class="panel"></div></div>
+<div id="flashOverlay"></div>
+
+<script>/*JS*/</script>
+</body>
+</html>
